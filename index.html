@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LIDO BANK — Цифровой банкинг</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+    }
+    .font-mono-card {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .skin-obsidian {
+      background: linear-gradient(135deg, #18181b 0%, #27272a 50%, #09090b 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .skin-emerald {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 50%, #022c22 100%);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+    }
+    .skin-royal {
+      background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 50%, #0f172a 100%);
+      border: 1px solid rgba(129, 140, 248, 0.25);
+    }
+    .skin-crimson {
+      background: linear-gradient(135deg, #4c0519 0%, #9f1239 50%, #18181b 100%);
+      border: 1px solid rgba(251, 113, 133, 0.25);
+    }
+    .skin-gold {
+      background: linear-gradient(135deg, #451a03 0%, #b45309 50%, #1c1917 100%);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-emerald-500 selection:text-black">
+
+  <!-- Верхняя панель -->
+  <header class="border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-extrabold text-zinc-950 text-lg tracking-tighter">
+          L
+        </div>
+        <span class="font-bold tracking-tight text-lg">LIDO <span class="text-emerald-400">BANK</span></span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="connStatus" class="text-xs px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Подключение...
+        </span>
+        <button id="logoutBtn" onclick="logout()" class="hidden text-xs font-medium px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 transition">
+          Выйти
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной контейнер -->
+  <main class="max-w-4xl w-full mx-auto px-4 py-8 flex-1">
+
+    <!-- Уведомления -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium transition-all"></div>
+
+    <!-- ЭКРАН ВХОДА / РЕГИСТРАЦИИ -->
+    <section id="authSection" class="max-w-md mx-auto mt-6">
+      <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6 sm:p-8 shadow-xl">
+        <div class="text-center mb-6">
+          <h1 class="text-2xl font-bold tracking-tight">Добро пожаловать в LIDO</h1>
+          <p class="text-sm text-zinc-400 mt-1">Учебный цифровой банк на облачной платформе</p>
+        </div>
+
+        <!-- Переключатель вкладок -->
+        <div class="grid grid-cols-2 gap-1 p-1 bg-zinc-950 rounded-xl border border-zinc-800 mb-6">
+          <button id="tabLogin" onclick="switchAuthTab('login')" class="py-2 text-sm font-semibold rounded-lg bg-zinc-800 text-white transition">
+            Вход
+          </button>
+          <button id="tabRegister" onclick="switchAuthTab('register')" class="py-2 text-sm font-semibold rounded-lg text-zinc-400 hover:text-white transition">
+            Регистрация
+          </button>
+        </div>
+
+        <form id="authForm" onsubmit="handleAuth(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 uppercase tracking-wider mb-1.5">Логин (никнейм)</label>
+            <input id="authUsername" type="text" required minlength="3" maxlength="20" placeholder="например: alex_2026"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 uppercase tracking-wider mb-1.5">Пароль</label>
+            <input id="authPassword" type="password" required minlength="8" placeholder="Минимум 8 символов"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition" />
+          </div>
+          <button id="authSubmitBtn" type="submit"
+            class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm transition shadow-lg shadow-emerald-500/10">
+            Войти в кабинет
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ЛИЧНЫЙ КАБИНЕТ -->
+    <section id="dashboardSection" class="hidden space-y-6">
+
+      <!-- Верхняя сетка: Карта + Перевод -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        <!-- Виртуальная карта -->
+        <div class="space-y-3">
+          <div id="virtualCard" class="skin-obsidian rounded-2xl p-6 h-56 flex flex-col justify-between shadow-2xl relative overflow-hidden transition-all duration-300">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-xs uppercase tracking-widest text-white/60 font-semibold">LIDO VIRTUAL</span>
+                <div id="cardBalance" class="text-3xl font-extrabold tracking-tight mt-1 text-white">0.00 ₸</div>
+              </div>
+              <span id="adminBadge" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                ADMIN
+              </span>
+            </div>
+
+            <div class="space-y-3">
+              <div id="cardNumber" class="font-mono-card text-lg tracking-widest text-white/90">
+                4400 •••• •••• 0000
+              </div>
+              <div class="flex justify-between items-end text-xs">
+                <div>
+                  <span class="text-white/50 block text-[10px] uppercase">Владелец</span>
+                  <span id="cardHolder" class="font-semibold tracking-wide uppercase text-white">USER</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-white/50 block text-[10px] uppercase">Срок</span>
+                  <span class="font-mono-card text-white/90">12/30</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Выбор дизайна карты -->
+          <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-xl p-3 flex items-center justify-between">
+            <span class="text-xs text-zinc-400 font-medium">Дизайн карты:</span>
+            <div class="flex items-center gap-2">
+              <button onclick="changeSkin('obsidian')" title="Obsidian" class="w-6 h-6 rounded-full bg-zinc-800 border border-zinc-600 hover:scale-110 transition"></button>
+              <button onclick="changeSkin('emerald')" title="Emerald" class="w-6 h-6 rounded-full bg-emerald-700 border border-emerald-400 hover:scale-110 transition"></button>
+              <button onclick="changeSkin('royal')" title="Royal Indigo" class="w-6 h-6 rounded-full bg-indigo-700 border border-indigo-400 hover:scale-110 transition"></button>
+              <button onclick="changeSkin('crimson')" title="Crimson" class="w-6 h-6 rounded-full bg-rose-800 border border-rose-400 hover:scale-110 transition"></button>
+              <button onclick="changeSkin('gold')" title="Gold" class="w-6 h-6 rounded-full bg-amber-600 border border-amber-300 hover:scale-110 transition"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Форма перевода -->
+        <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <h2 class="text-base font-bold tracking-tight mb-4 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Перевод по логину
+            </h2>
+            <form id="transferForm" onsubmit="handleTransfer(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Логин получателя</label>
+                <input id="transferTo" type="text" required placeholder="Введите никнейм друга"
+                  class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Сумма (₸)</label>
+                  <input id="transferAmount" type="number" step="0.01" min="1" required placeholder="100"
+                    class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Сообщение</label>
+                  <input id="transferNote" type="text" maxlength="40" placeholder="За обед"
+                    class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+                </div>
+              </div>
+              <button id="transferBtn" type="submit"
+                class="w-full py-2.5 mt-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm transition">
+                Отправить перевод
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- ПАНЕЛЬ АДМИНИСТРАТОРА (ЭМИССИЯ) -->
+      <div id="adminPanel" class="hidden bg-amber-950/20 border border-amber-500/30 rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-amber-300">Панель эмиссии (Администратор)</h3>
+            <p class="text-xs text-amber-200/70">Начисление средств любому пользователю системы</p>
+          </div>
+        </div>
+        <form onsubmit="handleAdminMint(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="mintUsername" type="text" required placeholder="Логин получателя"
+            class="px-3.5 py-2 rounded-xl bg-zinc-950 border border-amber-500/30 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400" />
+          <input id="mintAmount" type="number" step="0.01" min="1" required placeholder="Сумма начисления"
+            class="px-3.5 py-2 rounded-xl bg-zinc-950 border border-amber-500/30 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400" />
+          <button type="submit"
+            class="py-2 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-sm transition">
+            Начислить средства
+          </button>
+        </form>
+      </div>
+
+      <!-- ИСТОРИЯ ОПЕРАЦИЙ -->
+      <div class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-bold tracking-tight">История операций</h2>
+          <button onclick="refreshData()" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium">
+            Обновить ↻
+          </button>
+        </div>
+        <div id="txList" class="space-y-2.5">
+          <p class="text-sm text-zinc-500 text-center py-6">Загрузка операций...</p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <footer class="border-t border-zinc-900 py-4 text-center text-xs text-zinc-600">
+    LIDO Bank School Project • Powered by Appwrite Cloud
+  </footer>
+
+  <script>
+    // ==========================================
+    // КОНФИГУРАЦИЯ APPWRITE CLOUD
+    // ==========================================
+    const APPWRITE_ENDPOINT = 'https://fra.cloud.appwrite.io/v1';
+    const APPWRITE_PROJECT_ID = '6b1926eb00175104d590';
+    const DB_ID = 'lido_db';
+    const COL_USERS = 'users';
+    const COL_TX = 'transactions';
+
+    const { Client, Account, Databases, ID, Query } = Appwrite;
+    const client = new Client()
+      .setEndpoint(APPWRITE_ENDPOINT)
+      .setProject(APPWRITE_PROJECT_ID);
+
+    const account = new Account(client);
+    const databases = new Databases(client);
+
+    let authMode = 'login';
+    let currentUser = null;
+    let currentProfile = null;
+
+    // Уведомления
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium transition-all ${
+        isError
+          ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+          : 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200'
+      }`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    function setConnectionStatus(ok) {
+      const el = document.getElementById('connStatus');
+      if (ok) {
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Appwrite Online`;
+        el.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 flex items-center gap-1.5';
+      } else {
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Нет связи`;
+        el.className = 'text-xs px-2.5 py-1 rounded-full bg-rose-950/50 border border-rose-500/30 text-rose-300 flex items-center gap-1.5';
+      }
+    }
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const submitBtn = document.getElementById('authSubmitBtn');
+
+      if (mode === 'login') {
+        tabLogin.className = 'py-2 text-sm font-semibold rounded-lg bg-zinc-800 text-white transition';
+        tabRegister.className = 'py-2 text-sm font-semibold rounded-lg text-zinc-400 hover:text-white transition';
+        submitBtn.textContent = 'Войти в кабинет';
+      } else {
+        tabRegister.className = 'py-2 text-sm font-semibold rounded-lg bg-zinc-800 text-white transition';
+        tabLogin.className = 'py-2 text-sm font-semibold rounded-lg text-zinc-400 hover:text-white transition';
+        submitBtn.textContent = 'Создать аккаунт и получить 1 000 ₸';
+      }
+    }
+
+    function generateCardNumber() {
+      const rand = () => Math.floor(1000 + Math.random() * 9000);
+      return `4400 ${rand()} ${rand()} ${rand()}`;
+    }
+
+    // Вход и регистрация
+    async function handleAuth(e) {
+      e.preventDefault();
+      const rawUser = document.getElementById('authUsername').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const btn = document.getElementById('authSubmitBtn');
+
+      if (!/^[a-z0-9_]+$/.test(rawUser)) {
+        showToast('Логин может содержать только латинские буквы, цифры и _', true);
+        return;
+      }
+
+      const fakeEmail = `${rawUser}@lidobank.local`;
+      btn.disabled = true;
+
+      try {
+        if (authMode === 'register') {
+          // Проверка уникальности логина в БД
+          const existing = await databases.listDocuments(DB_ID, COL_USERS, [
+            Query.equal('username', rawUser)
+          ]);
+          if (existing.total > 0) {
+            throw new Error('Этот логин уже занят');
+          }
+
+          const userAcc = await account.create(ID.unique(), fakeEmail, password, rawUser);
+          await account.createEmailSession(fakeEmail, password);
+
+          await databases.createDocument(DB_ID, COL_USERS, userAcc.$id, {
+            username: rawUser,
+            balance: 1000,
+            card_skin: 'obsidian',
+            card_number: generateCardNumber(),
+            is_admin: false
+          });
+
+          showToast('Аккаунт создан! Начислено 1 000 ₸');
+        } else {
+          await account.createEmailSession(fakeEmail, password);
+          showToast('Вход выполнен');
+        }
+        await initSession();
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Ошибка авторизации', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function logout() {
+      try {
+        await account.deleteSession('current');
+      } catch (_) {}
+      currentUser = null;
+      currentProfile = null;
+      document.getElementById('dashboardSection').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+      showToast('Вы вышли из системы');
+    }
+
+    // Загрузка данных профиля и транзакций
+    async function initSession() {
+      try {
+        currentUser = await account.get();
+        setConnectionStatus(true);
+
+        try {
+          currentProfile = await databases.getDocument(DB_ID, COL_USERS, currentUser.$id);
+        } catch (docErr) {
+          // Если профиль не успел создаться при регистрации
+          const fallbackName = currentUser.name || currentUser.email.split('@')[0];
+          currentProfile = await databases.createDocument(DB_ID, COL_USERS, currentUser.$id, {
+            username: fallbackName,
+            balance: 1000,
+            card_skin: 'obsidian',
+            card_number: generateCardNumber(),
+            is_admin: false
+          });
+        }
+
+        document.getElementById('authSection').classList.add('hidden');
+        document.getElementById('dashboardSection').classList.remove('hidden');
+        document.getElementById('logoutBtn').classList.remove('hidden');
+
+        renderProfile();
+        await loadTransactions();
+      } catch (err) {
+        // Пользователь не авторизован, но проверяем доступность сервера
+        setConnectionStatus(err.code === 401 || err.type === 'general_unauthorized_scope');
+        document.getElementById('authSection').classList.remove('hidden');
+        document.getElementById('dashboardSection').classList.add('hidden');
+        document.getElementById('logoutBtn').classList.add('hidden');
+      }
+    }
+
+    function renderProfile() {
+      if (!currentProfile) return;
+      document.getElementById('cardBalance').textContent = `${Number(currentProfile.balance).toLocaleString('ru-RU', { minimumFractionDigits: 2 })} ₸`;
+      document.getElementById('cardNumber').textContent = currentProfile.card_number;
+      document.getElementById('cardHolder').textContent = currentProfile.username;
+
+      const cardEl = document.getElementById('virtualCard');
+      cardEl.className = `skin-${currentProfile.card_skin || 'obsidian'} rounded-2xl p-6 h-56 flex flex-col justify-between shadow-2xl relative overflow-hidden transition-all duration-300`;
+
+      if (currentProfile.is_admin) {
+        document.getElementById('adminBadge').classList.remove('hidden');
+        document.getElementById('adminPanel').classList.remove('hidden');
+      } else {
+        document.getElementById('adminBadge').classList.add('hidden');
+        document.getElementById('adminPanel').classList.add('hidden');
+      }
+    }
+
+    async function refreshData() {
+      if (!currentUser) return;
+      currentProfile = await databases.getDocument(DB_ID, COL_USERS, currentUser.$id);
+      renderProfile();
+      await loadTransactions();
+      showToast('Данные обновлены');
+    }
+
+    // Смена дизайна карты
+    async function changeSkin(skin) {
+      if (!currentProfile) return;
+      try {
+        currentProfile = await databases.updateDocument(DB_ID, COL_USERS, currentProfile.$id, {
+          card_skin: skin
+        });
+        renderProfile();
+      } catch (err) {
+        showToast('Не удалось сменить дизайн карты', true);
+      }
+    }
+
+    // Перевод средств
+    async function handleTransfer(e) {
+      e.preventDefault();
+      const targetUsername = document.getElementById('transferTo').value.trim().toLowerCase();
+      const amount = parseFloat(document.getElementById('transferAmount').value);
+      const note = document.getElementById('transferNote').value.trim() || 'Перевод средств';
+      const btn = document.getElementById('transferBtn');
+
+      if (targetUsername === currentProfile.username) {
+        showToast('Нельзя перевести средства самому себе', true);
+        return;
+      }
+      if (isNaN(amount) || amount <= 0) {
+        showToast('Укажите корректную сумму', true);
+        return;
+      }
+
+      btn.disabled = true;
+
+      try {
+        // Обновляем актуальный баланс отправителя
+        currentProfile = await databases.getDocument(DB_ID, COL_USERS, currentProfile.$id);
+        if (currentProfile.balance < amount) {
+          throw new Error('Недостаточно средств на карте');
+        }
+
+        // Ищем получателя
+        const res = await databases.listDocuments(DB_ID, COL_USERS, [
+          Query.equal('username', targetUsername)
+        ]);
+        if (res.total === 0) {
+          throw new Error('Пользователь с таким логином не найден');
+        }
+
+        const receiver = res.documents[0];
+
+        // Списание и зачисление
+        await databases.updateDocument(DB_ID, COL_USERS, currentProfile.$id, {
+          balance: Number((currentProfile.balance - amount).toFixed(2))
+        });
+
+        await databases.updateDocument(DB_ID, COL_USERS, receiver.$id, {
+          balance: Number((receiver.balance + amount).toFixed(2))
+        });
+
+        // Запись транзакции
+        await databases.createDocument(DB_ID, COL_TX, ID.unique(), {
+          sender_id: currentProfile.$id,
+          sender_name: currentProfile.username,
+          receiver_id: receiver.$id,
+          receiver_name: receiver.username,
+          amount: amount,
+          note: note
+        });
+
+        document.getElementById('transferForm').reset();
+        await refreshData();
+        showToast(`Перевод ${amount} ₸ для @${receiver.username} выполнен`);
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Ошибка при переводе', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Эмиссия средств администратором
+    async function handleAdminMint(e) {
+      e.preventDefault();
+      if (!currentProfile || !currentProfile.is_admin) return;
+
+      const targetUsername = document.getElementById('mintUsername').value.trim().toLowerCase();
+      const amount = parseFloat(document.getElementById('mintAmount').value);
+
+      try {
+        const res = await databases.listDocuments(DB_ID, COL_USERS, [
+          Query.equal('username', targetUsername)
+        ]);
+        if (res.total === 0) {
+          throw new Error('Пользователь не найден');
+        }
+
+        const targetUser = res.documents[0];
+        await databases.updateDocument(DB_ID, COL_USERS, targetUser.$id, {
+          balance: Number((targetUser.balance + amount).toFixed(2))
+        });
+
+        await databases.createDocument(DB_ID, COL_TX, ID.unique(), {
+          sender_id: 'SYSTEM_MINT',
+          sender_name: 'LIDO ЦБ (Эмиссия)',
+          receiver_id: targetUser.$id,
+          receiver_name: targetUser.username,
+          amount: amount,
+          note: 'Пополнение администратором'
+        });
+
+        document.getElementById('mintUsername').value = '';
+        document.getElementById('mintAmount').value = '';
+        await refreshData();
+        showToast(`Начислено ${amount} ₸ пользователю @${targetUser.username}`);
+      } catch (err) {
+        showToast(err.message || 'Ошибка эмиссии', true);
+      }
+    }
+
+    // Загрузка истории транзакций
+    async function loadTransactions() {
+      const listEl = document.getElementById('txList');
+      try {
+        const [sent, received] = await Promise.all([
+          databases.listDocuments(DB_ID, COL_TX, [
+            Query.equal('sender_id', currentProfile.$id),
+            Query.orderDesc('$createdAt'),
+            Query.limit(20)
+          ]),
+          databases.listDocuments(DB_ID, COL_TX, [
+            Query.equal('receiver_id', currentProfile.$id),
+            Query.orderDesc('$createdAt'),
+            Query.limit(20)
+          ])
+        ]);
+
+        const all = [...sent.documents, ...received.documents]
+          .sort((a, b) => new Date(b.$createdAt) - new Date(a.$createdAt));
+
+        if (all.length === 0) {
+          listEl.innerHTML = `<p class="text-sm text-zinc-500 text-center py-6">Операций пока нет</p>`;
+          return;
+        }
+
+        listEl.innerHTML = all.map(tx => {
+          const isIncoming = tx.receiver_id === currentProfile.$id;
+          const sign = isIncoming ? '+' : '-';
+          const color = isIncoming ? 'text-emerald-400' : 'text-zinc-200';
+          const peer = isIncoming ? `От: @${tx.sender_name}` : `Кому: @${tx.receiver_name}`;
+          const date = new Date(tx.$createdAt).toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+          });
+
+          return `
+            <div class="flex items-center justify-between p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/70">
+              <div>
+                <div class="text-sm font-semibold text-white">${peer}</div>
+                <div class="text-xs text-zinc-500">${tx.note} • ${date}</div>
+              </div>
+              <div class="font-mono-card font-bold text-sm ${color}">
+                ${sign}${Number(tx.amount).toLocaleString('ru-RU', { minimumFractionDigits: 2 })} ₸
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error(err);
+        listEl.innerHTML = `<p class="text-xs text-rose-400 text-center py-4">Ошибка загрузки истории (проверьте индексы sender_id и receiver_id в Appwrite)</p>`;
+      }
+    }
+
+    // Запуск при открытии страницы
+    initSession();
+  </script>
+</body>
+</html>
