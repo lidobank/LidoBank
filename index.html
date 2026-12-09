@@ -1,377 +1,194 @@
-<!DOCTYPE html>
-<html lang="ru" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LIDO Bank — PRO SHIELD | Digital Vault</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <style>
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #09090b;
-      color: #f4f4f5;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .font-mono {
-      font-family: 'JetBrains Mono', monospace;
-    }
-    /* Фирменные скины карт */
-    .skin-obsidian {
-      background: linear-gradient(135deg, #18181b 0%, #09090b 100%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.8);
-    }
-    .skin-gold {
-      background: linear-gradient(135deg, #78350f 0%, #451a03 100%);
-      border: 1px solid rgba(251, 191, 36, 0.3);
-      box-shadow: 0 20px 40px -15px rgba(120, 53, 15, 0.5);
-    }
-    .skin-cyber {
-      background: linear-gradient(135deg, #1e1b4b 0%, #581c87 100%);
-      border: 1px solid rgba(168, 85, 247, 0.35);
-      box-shadow: 0 20px 40px -15px rgba(88, 28, 135, 0.55);
-    }
-    .skin-emerald {
-      background: linear-gradient(135deg, #064e3b 0%, #022c22 100%);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      box-shadow: 0 20px 40px -15px rgba(6, 78, 59, 0.5);
-    }
-    .skin-frozen {
-      background: linear-gradient(135deg, #0f172a 0%, #0c4a6e 100%);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      box-shadow: 0 20px 40px -15px rgba(12, 74, 110, 0.5);
-    }
-  </style>
-</head>
-<body class="min-h-screen flex justify-center bg-[#09090b] text-zinc-100 selection:bg-indigo-500 selection:text-white">
+const VAULT_CONFIG = {
+    owner: "YOUR_GITHUB_USERNAME", // Ваш логин на GitHub
+    repo: "YOUR_REPO_NAME",        // Название репозитория
+    path: "vault_db.json",         // Путь к зашифрованному файлу базы в репозитории
+    branch: "main",                // Ветка репозитория
+    // Ваш 256-битный мастер-ключ (32 байта в Base64) для шифрования контейнера хранилища
+    masterKeyBase64: "KicFsTNAs77JNg36Uew9F+HgrcIbfuBUYqNXf17arRg="
+};
 
-  <div class="w-full max-w-md min-h-screen flex flex-col justify-between px-4 py-6 relative">
+// Получение токена из localStorage (чтобы не хранить его в открытом виде в коде)
+function getGithubToken() {
+    const token = localStorage.getItem("lido_gh_token");
+    if (!token) throw new Error("GitHub токен не найден. Укажите его в настройках входа.");
+    return token;
+}
 
-    <!-- ==================== ЭКРАН АВТОРИЗАЦИИ ==================== -->
-    <div id="authView" class="flex-1 flex flex-col justify-center space-y-6">
-      <!-- Лого и бейдж безопасности -->
-      <div class="text-center space-y-2">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-mono uppercase tracking-widest text-emerald-400">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          PRO SHIELD • AES-256
-        </div>
-        <h1 class="text-3xl font-black tracking-tight text-white">LIDO BANK</h1>
-        <p class="text-xs uppercase tracking-widest text-zinc-500 font-semibold">Digital Vault & GitHub Cloud</p>
-      </div>
-
-      <!-- Карточка входа -->
-      <div class="bg-[#121215] border border-zinc-800/90 rounded-3xl p-6 shadow-2xl space-y-4">
-        <div>
-          <label class="block text-[11px] font-bold uppercase tracking-widest text-zinc-400 mb-1.5">Никнейм / Логин</label>
-          <input id="loginNick" type="text" placeholder="Например: alex_vault"
-            class="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500 transition" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-bold uppercase tracking-widest text-zinc-400 mb-1.5">Пароль хранилища</label>
-          <input id="loginPass" type="password" placeholder="••••••••"
-            class="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500 transition" />
-        </div>
-
-        <div>
-          <div class="flex justify-between items-center mb-1.5">
-            <label class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">GitHub Token (опционально)</label>
-            <span class="text-[10px] font-mono text-indigo-400">ghp_... / github_pat_...</span>
-          </div>
-          <input id="githubTokenInput" type="password" placeholder="Вставьте ваш GitHub токен"
-            class="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-4 py-3 text-xs font-mono text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-indigo-500 transition" />
-        </div>
-
-        <button onclick="handleLogin()"
-          class="w-full bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-bold text-sm py-3.5 rounded-2xl shadow-lg shadow-indigo-600/25 transition">
-          Войти в хранилище
-        </button>
-
-        <div id="authStatus" class="text-center text-xs font-mono text-zinc-500 pt-1">
-          Локальное шифрование готово к работе
-        </div>
-      </div>
-
-      <!-- Нижняя панель статуса -->
-      <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-[#121215] border border-zinc-800/80 text-xs">
-        <div class="flex items-center gap-2">
-          <span id="ghIndicatorDot" class="w-2 h-2 rounded-full bg-zinc-600"></span>
-          <span id="ghIndicatorText" class="font-mono text-zinc-400">GitHub API: Локальный режим</span>
-        </div>
-        <button onclick="clearSavedToken()" class="text-zinc-500 hover:text-zinc-300 font-mono text-[11px]">Сброс токена</button>
-      </div>
-    </div>
-
-    <!-- ==================== ЛИЧНЫЙ КАБИНЕТ ==================== -->
-    <div id="userView" class="hidden flex-1 flex flex-col space-y-5">
-
-      <!-- Верхняя панель -->
-      <header class="flex items-center justify-between bg-[#121215]/90 backdrop-blur border border-zinc-800 rounded-2xl px-4 py-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center font-black text-indigo-400 text-sm">
-            L
-          </div>
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span id="displayUserNick" class="text-sm font-bold text-white">USER</span>
-              <span class="px-1.5 py-0.5 text-[9px] font-mono uppercase rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">SHIELD</span>
-            </div>
-            <p id="ghUserBadge" class="text-[10px] font-mono text-zinc-500">Offline Vault</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button onclick="verifyGithubToken()" title="Проверить токен GitHub"
-            class="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-mono text-zinc-300 transition">
-            Sync
-          </button>
-          <button onclick="handleLogout()"
-            class="px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-[11px] font-semibold text-rose-400 transition">
-            Выход
-          </button>
-        </div>
-      </header>
-
-      <!-- Виртуальная карта -->
-      <div id="virtualCard" class="skin-obsidian rounded-3xl p-6 relative overflow-hidden transition-all duration-300">
-        <div class="flex justify-between items-start mb-8">
-          <div>
-            <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-400 block">Текущий баланс</span>
-            <div class="text-3xl font-black tracking-tight text-white mt-1">
-              <span id="cardBalance">125 400.00</span> <span class="text-lg font-bold text-zinc-400">₸</span>
-            </div>
-          </div>
-          <span class="text-xs font-black tracking-widest uppercase text-white/80">LIDO PRO</span>
-        </div>
-
-        <div class="space-y-4">
-          <div class="font-mono text-base tracking-[0.2em] text-zinc-200">
-            4400 •••• •••• 8842
-          </div>
-          <div class="flex justify-between items-end text-[11px] font-mono text-zinc-400 uppercase">
-            <div>
-              <span class="block text-[9px] text-zinc-500">Держатель</span>
-              <span id="cardHolderName" class="text-zinc-200 font-semibold">LIDO MEMBER</span>
-            </div>
-            <div>
-              <span class="block text-[9px] text-zinc-500">Срок</span>
-              <span class="text-zinc-200">09/29</span>
-            </div>
-            <div>
-              <span class="block text-[9px] text-zinc-500">CVV</span>
-              <span class="text-zinc-200">•••</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Переключатель скинов карты -->
-      <div class="bg-[#121215] border border-zinc-800 rounded-2xl p-3.5">
-        <div class="flex justify-between items-center mb-2.5">
-          <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Дизайн карты (Скины)</span>
-          <span id="activeSkinLabel" class="text-[10px] font-mono text-indigo-400 uppercase">OBSIDIAN</span>
-        </div>
-        <div class="grid grid-cols-5 gap-2">
-          <button onclick="setCardSkin('obsidian')" class="h-8 rounded-xl skin-obsidian ring-1 ring-white/20 hover:scale-105 transition" title="Obsidian"></button>
-          <button onclick="setCardSkin('gold')" class="h-8 rounded-xl skin-gold hover:scale-105 transition" title="Gold"></button>
-          <button onclick="setCardSkin('cyber')" class="h-8 rounded-xl skin-cyber hover:scale-105 transition" title="Cyber"></button>
-          <button onclick="setCardSkin('emerald')" class="h-8 rounded-xl skin-emerald hover:scale-105 transition" title="Emerald"></button>
-          <button onclick="setCardSkin('frozen')" class="h-8 rounded-xl skin-frozen hover:scale-105 transition" title="Frozen"></button>
-        </div>
-      </div>
-
-      <!-- Быстрый перевод -->
-      <div class="bg-[#121215] border border-zinc-800 rounded-3xl p-4 space-y-3">
-        <span class="text-[11px] font-bold uppercase tracking-widest text-zinc-400 block">Быстрый перевод</span>
-        <div class="flex gap-2">
-          <input id="transferRecipient" type="text" placeholder="Получатель"
-            class="w-1/2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500" />
-          <input id="transferAmount" type="number" placeholder="Сумма"
-            class="w-1/2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500" />
-        </div>
-        <button onclick="makeTransfer()"
-          class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-3 rounded-xl transition">
-          Отправить средства
-        </button>
-      </div>
-
-      <!-- История операций -->
-      <div class="bg-[#121215] border border-zinc-800 rounded-3xl p-4 flex-1 space-y-3">
-        <div class="flex justify-between items-center">
-          <span class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">История операций</span>
-          <span class="text-[10px] font-mono text-zinc-500">AES-LOG</span>
-        </div>
-        <div id="txList" class="space-y-2.5 text-xs">
-          <!-- Операции подгружаются через JS -->
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <script>
-    const STORAGE_KEY = 'lido_vault_state_v1';
-
-    let appState = {
-      nick: '',
-      ghToken: '',
-      ghLogin: '',
-      balance: 125400.00,
-      skin: 'obsidian',
-      transactions: [
-        { title: 'Пополнение Vault', date: 'Сегодня, 14:20', amount: '+50 000.00 ₸', positive: true },
-        { title: 'Cloud Server Shield', date: 'Вчера, 19:05', amount: '-4 600.00 ₸', positive: false }
-      ]
-    };
-
-    // Загрузка сохранённого состояния при старте
-    window.addEventListener('DOMContentLoaded', () => {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          appState = { ...appState, ...JSON.parse(saved) };
-          if (appState.ghToken) {
-            document.getElementById('githubTokenInput').value = appState.ghToken;
-            document.getElementById('ghIndicatorDot').className = 'w-2 h-2 rounded-full bg-emerald-500';
-            document.getElementById('ghIndicatorText').textContent = 'GitHub Token сохранён локально';
-          }
-          if (appState.nick) {
-            document.getElementById('loginNick').value = appState.nick;
-          }
-        } catch (e) {
-          console.error('Ошибка чтения хранилища', e);
+const LidoSecurity = {
+    bufToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
         }
-      }
+        return btoa(binary);
+    },
+    base64ToBuf(base64) {
+        return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    },
+
+    // 1. Импорт 256-битного мастер-ключа для шифрования всего контейнера
+    async getMasterCryptoKey() {
+        const rawKey = this.base64ToBuf(VAULT_CONFIG.masterKeyBase64);
+        return crypto.subtle.importKey(
+            "raw",
+            rawKey,
+            { name: "AES-GCM", length: 256 },
+            false,
+            ["encrypt", "decrypt"]
+        );
+    },
+
+    // 2. Генерация индивидуального ключа AES-256 из пароля пользователя (PBKDF2)
+    async deriveUserKey(password, salt) {
+        const enc = new TextEncoder();
+        const baseKey = await crypto.subtle.importKey(
+            "raw",
+            enc.encode(password),
+            "PBKDF2",
+            false,
+            ["deriveKey"]
+        );
+        return crypto.subtle.deriveKey(
+            {
+                name: "PBKDF2",
+                salt: salt,
+                iterations: 150000,
+                hash: "SHA-256"
+            },
+            baseKey,
+            { name: "AES-GCM", length: 256 },
+            false,
+            ["encrypt", "decrypt"]
+        );
+    },
+
+    // Шифрование объекта заданным CryptoKey
+    async encryptWithKey(dataObj, cryptoKey, salt = null) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const encoded = new TextEncoder().encode(JSON.stringify(dataObj));
+        const cipher = await crypto.subtle.encrypt(
+            { name: "AES-GCM", iv: iv },
+            cryptoKey,
+            encoded
+        );
+
+        const packet = {
+            alg: "AES-256-GCM",
+            iv: this.bufToBase64(iv),
+            payload: this.bufToBase64(cipher)
+        };
+        if (salt) packet.salt = this.bufToBase64(salt);
+        return packet;
+    },
+
+    // Расшифровка пакета заданным CryptoKey
+    async decryptWithKey(packet, cryptoKey) {
+        const iv = this.base64ToBuf(packet.iv);
+        const cipher = this.base64ToBuf(packet.payload);
+        const decrypted = await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: iv },
+            cryptoKey,
+            cipher
+        );
+        return JSON.parse(new TextDecoder().decode(decrypted));
+    }
+};
+
+// === Работа с хранилищем через GitHub API ===
+
+let currentFileSha = null; // SHA текущего файла в GitHub (обязателен для перезаписи)
+
+// Загрузка и расшифровка внешнего контейнера базы из GitHub
+async function loadVaultDatabase() {
+    const token = getGithubToken();
+    const url = `https://api.github.com/repos/${VAULT_CONFIG.owner}/${VAULT_CONFIG.repo}/contents/${VAULT_CONFIG.path}?ref=${VAULT_CONFIG.branch}`;
+
+    const response = await fetch(url, {
+        cache: "no-store",
+        headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json"
+        }
     });
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    // Если файл vault_db.json ещё не создан в репозитории — возвращаем чистую структуру
+    if (response.status === 404) {
+        currentFileSha = null;
+        return { users: {}, system: { created: Date.now() } };
     }
 
-    async function handleLogin() {
-      const nick = document.getElementById('loginNick').value.trim() || 'LIDO_USER';
-      const token = document.getElementById('githubTokenInput').value.trim();
-
-      appState.nick = nick;
-      if (token) {
-        appState.ghToken = token;
-      }
-
-      document.getElementById('authView').classList.add('hidden');
-      document.getElementById('userView').classList.remove('hidden');
-
-      renderDashboard();
-      if (appState.ghToken) {
-        await verifyGithubToken();
-      }
-      saveState();
+    if (!response.ok) {
+        throw new Error(`Ошибка GitHub API (${response.status}): не удалось загрузить базу`);
     }
 
-    // Проверка вашего GitHub Token через официальный API
-    async function verifyGithubToken() {
-      const badge = document.getElementById('ghUserBadge');
-      if (!appState.ghToken) {
-        badge.textContent = 'Токен не указан (Offline)';
-        return;
-      }
-      badge.textContent = 'Проверка GitHub API...';
-      try {
-        const res = await fetch('https://api.github.com/user', {
-          headers: {
-            'Authorization': `Bearer ${appState.ghToken}`,
-            'Accept': 'application/vnd.github+json'
-          }
+    const fileData = await response.json();
+    currentFileSha = fileData.sha;
+
+    // Декодируем Base64-содержимое файла из ответа GitHub
+    const decodedText = new TextDecoder().decode(
+        LidoSecurity.base64ToBuf(fileData.content.replace(/\n/g, ""))
+    );
+    const rawJson = JSON.parse(decodedText);
+
+    if (!rawJson || !rawJson.payload) {
+        return { users: {}, system: { created: Date.now() } };
+    }
+
+    const masterKey = await LidoSecurity.getMasterCryptoKey();
+    return await LidoSecurity.decryptWithKey(rawJson, masterKey);
+}
+
+// Шифрование и сохранение всей базы обратно в GitHub (PUT /contents)
+async function saveVaultDatabase(dbObject) {
+    const token = getGithubToken();
+    const masterKey = await LidoSecurity.getMasterCryptoKey();
+    const encryptedContainer = await LidoSecurity.encryptWithKey(dbObject, masterKey);
+
+    const jsonString = JSON.stringify(encryptedContainer, null, 2);
+    const base64Content = LidoSecurity.bufToBase64(new TextEncoder().encode(jsonString));
+
+    // Если SHA ещё не получен (например, сохранение без предварительного load), запрашиваем его
+    if (!currentFileSha) {
+        const checkUrl = `https://api.github.com/repos/${VAULT_CONFIG.owner}/${VAULT_CONFIG.repo}/contents/${VAULT_CONFIG.path}?ref=${VAULT_CONFIG.branch}`;
+        const checkRes = await fetch(checkUrl, {
+            cache: "no-store",
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Accept": "application/vnd.github+json"
+            }
         });
-        if (res.ok) {
-          const data = await res.json();
-          appState.ghLogin = data.login;
-          badge.textContent = `GitHub: @${data.login} (Connected)`;
-          badge.className = 'text-[10px] font-mono text-emerald-400';
-          saveState();
-        } else {
-          badge.textContent = 'Ошибка токена (401 Bad Credentials)';
-          badge.className = 'text-[10px] font-mono text-rose-400';
+        if (checkRes.ok) {
+            const existing = await checkRes.json();
+            currentFileSha = existing.sha;
         }
-      } catch (err) {
-        badge.textContent = 'Ошибка сети GitHub API';
-        badge.className = 'text-[10px] font-mono text-amber-400';
-      }
     }
 
-    function renderDashboard() {
-      document.getElementById('displayUserNick').textContent = appState.nick.toUpperCase();
-      document.getElementById('cardHolderName').textContent = appState.nick.toUpperCase();
-      document.getElementById('cardBalance').textContent = appState.balance.toLocaleString('ru-RU', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-      setCardSkin(appState.skin, false);
-      renderTransactions();
+    const url = `https://api.github.com/repos/${VAULT_CONFIG.owner}/${VAULT_CONFIG.repo}/contents/${VAULT_CONFIG.path}`;
+    const body = {
+        message: `vault: sync encrypted state [${new Date().toISOString()}]`,
+        content: base64Content,
+        branch: VAULT_CONFIG.branch
+    };
+    if (currentFileSha) {
+        body.sha = currentFileSha;
     }
 
-    function setCardSkin(skinName, shouldSave = true) {
-      const card = document.getElementById('virtualCard');
-      card.className = `skin-${skinName} rounded-3xl p-6 relative overflow-hidden transition-all duration-300`;
-      document.getElementById('activeSkinLabel').textContent = skinName.toUpperCase();
-      appState.skin = skinName;
-      if (shouldSave) saveState();
+    const response = await fetch(url, {
+        method: "PUT",
+        headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    });
+
+    if (!response.ok) {
+        throw new Error(`Ошибка записи в GitHub (${response.status})`);
     }
 
-    function makeTransfer() {
-      const recipient = document.getElementById('transferRecipient').value.trim();
-      const amount = parseFloat(document.getElementById('transferAmount').value);
-
-      if (!recipient || isNaN(amount) || amount <= 0) return;
-      if (amount > appState.balance) {
-        alert('Недостаточно средств на балансе');
-        return;
-      }
-
-      appState.balance -= amount;
-      appState.transactions.unshift({
-        title: `Перевод: ${recipient}`,
-        date: 'Только что',
-        amount: `-${amount.toLocaleString('ru-RU', { minimumFractionDigits: 2 })} ₸`,
-        positive: false
-      });
-
-      document.getElementById('transferRecipient').value = '';
-      document.getElementById('transferAmount').value = '';
-      saveState();
-      renderDashboard();
-    }
-
-    function renderTransactions() {
-      const list = document.getElementById('txList');
-      list.innerHTML = appState.transactions.map(tx => `
-        <div class="flex items-center justify-between py-2 border-b border-zinc-800/60 last:border-0">
-          <div>
-            <div class="font-semibold text-zinc-200">${tx.title}</div>
-            <div class="text-[10px] font-mono text-zinc-500">${tx.date}</div>
-          </div>
-          <div class="font-mono font-bold ${tx.positive ? 'text-emerald-400' : 'text-zinc-200'}">
-            ${tx.amount}
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function handleLogout() {
-      document.getElementById('userView').classList.add('hidden');
-      document.getElementById('authView').classList.remove('hidden');
-    }
-
-    function clearSavedToken() {
-      appState.ghToken = '';
-      appState.ghLogin = '';
-      document.getElementById('githubTokenInput').value = '';
-      document.getElementById('ghIndicatorDot').className = 'w-2 h-2 rounded-full bg-zinc-600';
-      document.getElementById('ghIndicatorText').textContent = 'GitHub API: Локальный режим';
-      saveState();
-    }
-  </script>
-</body>
-</html>
+    const result = await response.json();
+    currentFileSha = result.content.sha; // Обновляем SHA для следующих сохранений
+    return true;
+}
