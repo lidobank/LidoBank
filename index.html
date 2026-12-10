@@ -205,7 +205,7 @@
 
             <!-- Футер с дисклеймером -->
             <div class="text-center space-y-1">
-                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub</p>
+                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.1</p>
                 <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
             </div>
         </div>
@@ -431,11 +431,13 @@
                     <button type="button" id="closeAdminModalBtn" class="text-zinc-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
                 </div>
                 <p class="text-xs text-zinc-400">Введите мастер-код доступа администратора.</p>
-                <input type="password" id="adminPinInput" placeholder="Мастер-код" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-xl px-4 py-3 text-sm text-white">
-                <p id="adminPinError" class="hidden text-xs text-rose-400 text-center">Неверный код доступа</p>
-                <button type="button" id="confirmAdminPinBtn" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold transition">
-                    Войти в PRO SHIELD
-                </button>
+                <form id="adminPinForm" class="space-y-3">
+                    <input type="password" id="adminPinInput" placeholder="Мастер-код" autocomplete="off" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-xl px-4 py-3 text-sm text-white">
+                    <p id="adminPinError" class="hidden text-xs text-rose-400 text-center">Неверный код доступа</p>
+                    <button type="submit" id="confirmAdminPinBtn" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold transition">
+                        Войти в PRO SHIELD
+                    </button>
+                </form>
             </div>
         </div>
 
@@ -454,9 +456,9 @@
                 masterKeyBase64: "KicFsTNAs77JNg36Uew9F+HgrcIbfuBUYqNXf17arRg="
             };
 
-            const LOCAL_CACHE_KEY = "lido_vault_cache_v4";
-            const SESSION_KEY = "lido_vault_session_v4";
-            const ADMIN_PIN_HASH = "686843c194127e66a901e4a5e44d587e592f343f8e97d31e507807918d3a41d8";
+            const LOCAL_CACHE_KEY = "lido_vault_cache_v5";
+            const SESSION_KEY = "lido_vault_session_v5";
+            const ADMIN_MASTER_PASS = "lido7788";
 
             let authMode = "login";
             let currentUser = null;
@@ -485,11 +487,6 @@
                 },
                 base64ToBuf(base64) {
                     return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-                },
-                async sha256Hex(text) {
-                    const data = new TextEncoder().encode(text);
-                    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-                    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
                 },
                 async getMasterCryptoKey() {
                     const cfg = getVaultConfig();
@@ -907,10 +904,10 @@
             });
             document.getElementById("closeAdminModalBtn").addEventListener("click", () => adminModal.classList.add("hidden"));
 
-            document.getElementById("confirmAdminPinBtn").addEventListener("click", async () => {
-                const pin = document.getElementById("adminPinInput").value;
-                const enteredHash = await LidoSecurity.sha256Hex(pin);
-                if (enteredHash === ADMIN_PIN_HASH) {
+            document.getElementById("adminPinForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const pin = document.getElementById("adminPinInput").value.trim();
+                if (pin === ADMIN_MASTER_PASS) {
                     adminModal.classList.add("hidden");
                     document.getElementById("authView").classList.add("hidden");
                     document.getElementById("adminView").classList.remove("hidden");
