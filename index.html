@@ -203,7 +203,7 @@
                 </form>
             </div>
 
-            <!-- Футер с дисклеймером для модерации -->
+            <!-- Футер с дисклеймером -->
             <div class="text-center space-y-1">
                 <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub</p>
                 <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
@@ -267,7 +267,7 @@
                     <div class="my-4 relative z-10">
                         <p class="text-[11px] uppercase tracking-widest text-white/70 font-medium">Доступный баланс</p>
                         <div class="flex items-baseline gap-1.5 mt-1">
-                            <span id="userBalanceDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-tight">0.00</span>
+                            <span id="userBalanceDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-tight">0,00</span>
                             <span class="text-lg font-bold text-white/80">LIDO</span>
                         </div>
                     </div>
@@ -685,20 +685,13 @@
                         const newUser = {
                             nickname,
                             passwordHash: passHash,
-                            balance: 1000.00,
+                            balance: 0.00,
                             frozen: false,
                             skin: "obsidian",
                             accountNumber: generateAccountNumber(nickname),
                             createdAt: new Date().toISOString()
                         };
                         db.users[nickname] = newUser;
-                        db.transactions.unshift({
-                            id: "tx_" + Date.now(),
-                            from: "LIDO SYSTEM",
-                            to: nickname,
-                            amount: 1000.00,
-                            date: new Date().toLocaleString("ru-RU")
-                        });
                         await saveVaultDatabase(db);
                         enterUserCabinet(newUser, db);
                     } else {
@@ -776,8 +769,8 @@
                     listEl.innerHTML = userTxs.map(tx => {
                         const isIncoming = tx.to === freshUser.nickname;
                         const sign = isIncoming ? "+" : "-";
-                        const colorClass = isIncoming ? "text-emerald-400" : "text-zinc-200";
-                        const title = isIncoming ? `От @${tx.from}` : `Перевод @${tx.to}`;
+                        const colorClass = isIncoming ? "text-emerald-400" : "text-rose-400";
+                        const title = isIncoming ? `От @${tx.from}` : `Списание / Перевод @${tx.to}`;
                         return `
                             <div class="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800/80">
                                 <div>
@@ -926,6 +919,10 @@
                 document.getElementById("authView").classList.remove("hidden");
             });
 
+            function escapeId(str) {
+                return encodeURIComponent(str);
+            }
+
             async function renderAdminPanel() {
                 const container = document.getElementById("adminUsersList");
                 container.innerHTML = `<p class="text-xs text-zinc-400 text-center py-6">Расшифровка реестра GitHub...</p>`;
@@ -943,48 +940,89 @@
                         return;
                     }
 
-                    container.innerHTML = users.map(u => `
-                        <div class="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <p class="text-xs font-bold text-white">@${u.nickname} <span class="text-[10px] text-zinc-500 font-mono ml-1">${u.accountNumber}</span></p>
-                                    <p class="text-sm font-extrabold text-emerald-400 mt-0.5">${Number(u.balance).toFixed(2)} LIDO</p>
+                    container.innerHTML = users.map(u => {
+                        const safeKey = escapeId(u.nickname);
+                        return `
+                            <div class="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-xs font-bold text-white">@${u.nickname} <span class="text-[10px] text-zinc-500 font-mono ml-1">${u.accountNumber}</span></p>
+                                        <p class="text-sm font-extrabold text-emerald-400 mt-0.5">${Number(u.balance).toFixed(2)} LIDO</p>
+                                    </div>
+                                    <button type="button" onclick="window.__lidoAdminToggleFreeze('${safeKey}')" class="px-2.5 py-1 rounded-xl text-[10px] font-bold border transition ${u.frozen ? "bg-sky-500/20 border-sky-500/30 text-sky-300" : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:bg-zinc-700"}">
+                                        ${u.frozen ? "Разморозить" : "Заморозить"}
+                                    </button>
                                 </div>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${u.frozen ? "bg-sky-500/20 text-sky-300" : "bg-emerald-500/20 text-emerald-300"}">
-                                    ${u.frozen ? "ЗАМОРОЖЕН" : "АКТИВЕН"}
-                                </span>
+
+                                <div class="flex items-center gap-1.5 pt-1">
+                                    <input
+                                        type="number"
+                                        id="admin_amt_${safeKey}"
+                                        placeholder="Сумма LIDO"
+                                        step="0.01"
+                                        min="0.01"
+                                        class="w-28 flex-1 bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-xl px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600"
+                                    >
+                                    <button type="button" onclick="window.__lidoAdminAdjust('${safeKey}', 1)" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 transition active:scale-95">
+                                        + Начислить
+                                    </button>
+                                    <button type="button" onclick="window.__lidoAdminAdjust('${safeKey}', -1)" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-bold text-rose-300 transition active:scale-95">
+                                        − Списать
+                                    </button>
+                                </div>
                             </div>
-                            <div class="flex gap-2 pt-1">
-                                <button type="button" onclick="window.__lidoAdminAdd('${u.nickname}', 500)" class="flex-1 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
-                                    +500 LIDO
-                                </button>
-                                <button type="button" onclick="window.__lidoAdminToggleFreeze('${u.nickname}')" class="flex-1 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[11px] font-bold text-zinc-200">
-                                    ${u.frozen ? "Разморозить" : "Заморозить"}
-                                </button>
-                            </div>
-                        </div>
-                    `).join("");
+                        `;
+                    }).join("");
                 } catch (err) {
                     container.innerHTML = `<p class="text-xs text-rose-400 text-center py-6">${err.message}</p>`;
                 }
             }
 
-            window.__lidoAdminAdd = async (nickname, amount) => {
+            window.__lidoAdminAdjust = async (encodedNick, direction) => {
+                const nickname = decodeURIComponent(encodedNick);
+                const inputEl = document.getElementById(`admin_amt_${encodedNick}`);
+                const rawAmount = parseFloat(inputEl ? inputEl.value : "0");
+
+                if (isNaN(rawAmount) || rawAmount <= 0) {
+                    alert("Введите корректную сумму LIDO больше нуля");
+                    return;
+                }
+
                 const db = await loadVaultDatabase();
-                if (!db.users[nickname]) return;
-                db.users[nickname].balance = Number((db.users[nickname].balance + amount).toFixed(2));
-                db.transactions.unshift({
-                    id: "tx_" + Date.now(),
-                    from: "PRO SHIELD ADMIN",
-                    to: nickname,
-                    amount,
-                    date: new Date().toLocaleString("ru-RU")
-                });
+                const user = db.users[nickname];
+                if (!user) return;
+
+                if (direction > 0) {
+                    user.balance = Number((user.balance + rawAmount).toFixed(2));
+                    db.transactions.unshift({
+                        id: "tx_" + Date.now(),
+                        from: "PRO SHIELD ADMIN",
+                        to: nickname,
+                        amount: rawAmount,
+                        date: new Date().toLocaleString("ru-RU")
+                    });
+                } else {
+                    const deductAmount = Math.min(user.balance, rawAmount);
+                    if (deductAmount <= 0) {
+                        alert("Баланс пользователя уже равен 0.00 LIDO");
+                        return;
+                    }
+                    user.balance = Number((user.balance - deductAmount).toFixed(2));
+                    db.transactions.unshift({
+                        id: "tx_" + Date.now(),
+                        from: nickname,
+                        to: "PRO SHIELD ADMIN (списание)",
+                        amount: deductAmount,
+                        date: new Date().toLocaleString("ru-RU")
+                    });
+                }
+
                 await saveVaultDatabase(db);
                 await renderAdminPanel();
             };
 
-            window.__lidoAdminToggleFreeze = async (nickname) => {
+            window.__lidoAdminToggleFreeze = async (encodedNick) => {
+                const nickname = decodeURIComponent(encodedNick);
                 const db = await loadVaultDatabase();
                 if (!db.users[nickname]) return;
                 db.users[nickname].frozen = !db.users[nickname].frozen;
