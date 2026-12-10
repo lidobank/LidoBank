@@ -430,7 +430,7 @@
                     <h3 class="text-base font-extrabold text-amber-300">Доступ администратора</h3>
                     <button type="button" id="closeAdminModalBtn" class="text-zinc-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
                 </div>
-                <p class="text-xs text-zinc-400">Введите мастер-код доступа (по умолчанию: <code class="text-amber-300">admin2026</code>).</p>
+                <p class="text-xs text-zinc-400">Введите мастер-код доступа администратора.</p>
                 <input type="password" id="adminPinInput" placeholder="Мастер-код" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-xl px-4 py-3 text-sm text-white">
                 <p id="adminPinError" class="hidden text-xs text-rose-400 text-center">Неверный код доступа</p>
                 <button type="button" id="confirmAdminPinBtn" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold transition">
@@ -456,7 +456,7 @@
 
             const LOCAL_CACHE_KEY = "lido_vault_cache_v4";
             const SESSION_KEY = "lido_vault_session_v4";
-            const DEFAULT_ADMIN_CODE = "admin2026";
+            const ADMIN_PIN_HASH = "8224f09579333a9e2b65934c88c48d88a8f26a192a008238398c35f1b71f3b74";
 
             let authMode = "login";
             let currentUser = null;
@@ -485,6 +485,11 @@
                 },
                 base64ToBuf(base64) {
                     return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+                },
+                async sha256Hex(text) {
+                    const data = new TextEncoder().encode(text);
+                    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+                    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
                 },
                 async getMasterCryptoKey() {
                     const cfg = getVaultConfig();
@@ -904,7 +909,1060 @@
 
             document.getElementById("confirmAdminPinBtn").addEventListener("click", async () => {
                 const pin = document.getElementById("adminPinInput").value;
-                if (pin === DEFAULT_ADMIN_CODE) {
+                const enteredHash = await LidoSecurity.sha256Hex(pin);
+                if (enteredHash === ADMIN_PIN_HASH) {
+                    adminModal.classList.add("hidden");
+                    document.getElementById("authView").classList.add("hidden");
+                    document.getElementById("adminView").classList.remove("hidden");
+                    await renderAdminPanel();
+                } else {
+                    document.getElementById("adminPinError").classList.remove("hidden");
+                }
+            });
+
+            document.getElementById("adminExitBtn").addEventListener("click", () => {
+                document.getElementById("adminView").classList.add("hidden");
+                document.getElementById("authView").classList.remove("hidden");
+            });
+
+            function escapeId(str) {
+                return encodeURIComponent(str);
+            }
+
+            async function renderAdminPanel() {
+                const container = document.getElementById("adminUsersList");
+                container.innerHTML = `<p class="text-xs text-zinc-400 text-center py-6">Расшифровка реестра GitHub...</p>`;
+
+                try {
+                    const db = await loadVaultDatabase();
+                    const users = Object.values(db.users || {});
+                    const totalSupply = users.reduce((sum, u) => sum + Number(u.balance || 0), 0);
+
+                    document.getElementById("adminTotalUsers").textContent = users.length;
+                    document.getElementById("adminTotalSupply").textContent = totalSupply.toFixed(2);
+
+                    if (users.length === 0) {
+                        container.innerHTML = `<p class="text-xs text-zinc-500 text-center py-6">Зарегистрированных клиентов пока нет</p>`;
+                        return;
+                    }
+
+                    container.innerHTML = users.map(u => {
+                        const safeKey = escapeId(u.nickname);
+                        return `
+                            <div class="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <p class="text-xs font-bold text-white">@${u.nickname} <span class="text-[10px] text-zinc-500 font-mono ml-1">${u.accountNumber}</span></p>
+                                        <p class="text-sm font-extrabold text-emerald-400 mt-0.5">${Number(u.balance).toFixed(2)} LIDO</p>
+                                    </div>
+                                    <button type="button" onclick="window.__lidoAdminToggleFreeze('${safeKey}')" class="px-2.5 py-1 rounded-xl text-[10px] font-bold border transition ${u.frozen ? "bg-sky-500/20 border-sky-500/30 text-sky-300" : "bg-zinc-800 border-zinc-700 text-zinc-300 hover:bg-zinc-700"}">
+                                        ${u.frozen ? "Разморозить" : "Заморозить"}
+                                    </button>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 pt-1">
+                                    <input
+                                        type="number"
+                                        id="admin_amt_${safeKey}"
+                                        placeholder="Сумма LIDO"
+                                        step="0.01"
+                                        min="0.01"
+                                        class="w-28 flex-1 bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-xl px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600"
+                                    >
+                                    <button type="button" onclick="window.__lidoAdminAdjust('${safeKey}', 1)" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 transition active:scale-95">
+                                        + Начислить
+                                    </button>
+                                    <button type="button" onclick="window.__lidoAdminAdjust('${safeKey}', -1)" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-bold text-rose-300 transition active:scale-95">
+                                        − Списать
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join("");
+                } catch (err) {
+                    container.innerHTML = `<p class="text-xs text-rose-400 text-center py-6">${err.message}</p>`;
+                }
+            }
+
+            window.__lidoAdminAdjust = async (encodedNick, direction) => {
+                const nickname = decodeURIComponent(encodedNick);
+                const inputEl = document.getElementById(`admin_amt_${encodedNick}`);
+                const rawAmount = parseFloat(inputEl ? inputEl.value : "0");
+
+                if (isNaN(rawAmount) || rawAmount <= 0) {
+                    alert("Введите корректную сумму LIDO больше нуля");
+                    return;
+                }
+
+                const db = await loadVaultDatabase();
+                const user = db.users[nickname];
+                if (!user) return;
+
+                if (direction > 0) {
+                    user.balance = Number((user.balance + rawAmount).toFixed(2));
+                    db.transactions.unshift({
+                        id: "tx_" + Date.now(),
+                        from: "PRO SHIELD ADMIN",
+                        to: nickname,
+                        amount: rawAmount,
+                        date: new Date().toLocaleString("ru-RU")
+                    });
+                } else {
+                    const deductAmount = Math.min(user.balance, rawAmount);
+                    if (deductAmount <= 0) {
+                        alert("Баланс пользователя уже равен 0.00 LIDO");
+                        return;
+                    }
+                    user.balance = Number((user.balance - deductAmount).toFixed(2));
+                    db.transactions.unshift({
+                        id: "tx_" + Date.now(),
+                        from: nickname,
+                        to: "PRO SHIELD ADMIN (списание)",
+                        amount: deductAmount,
+                        date: new Date().toLocaleString("ru-RU")
+                    });
+                }
+
+                await saveVaultDatabase(db);
+                await renderAdminPanel();
+            };
+
+            window.__lidoAdminToggleFreeze = async (encodedNick) => {
+                const nickname = decodeURIComponent(encodedNick);
+                const db = await loadVaultDatabase();
+                if (!db.users[nickname]) return;
+                db.users[nickname].frozen = !db.users[nickname].frozen;
+                await saveVaultDatabase(db);
+                await renderAdminPanel();
+            };
+
+            // Инициализация
+            updateGhStatusBanner();
+            const savedNickname = sessionStorage.getItem(SESSION_KEY);
+            if (savedNickname) {
+                loadVaultDatabase().then(db => {
+                    if (db.users[savedNickname]) {
+                        enterUserCabinet(db.users[savedNickname], db);
+                    }
+                }).catch(() => {});
+            }
+        })();
+    </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LIDO Bank — PRO SHIELD | Digital Vault</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='%23131317' stroke='%23D4A853' stroke-width='2'/%3E%3Cpolygon points='17,13 28.5,17.5 28.5,39.5 17,49' fill='%23FCE3A1'/%3E%3Cpolygon points='17,49 28.5,39.5 45.5,39.5 50,49' fill='%23A67A2B'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        .gold-text-gradient {
+            background: linear-gradient(135deg, #FFFFFF 0%, #D4E4DC 45%, #A7C4B5 75%, #D9C48E 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #fafafa;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .skin-obsidian {
+            background: linear-gradient(135deg, #18181b 0%, #27272a 48%, #4f46e5 100%);
+            box-shadow: 0 20px 35px -10px rgba(79, 70, 229, 0.42);
+        }
+        .skin-gold {
+            background: linear-gradient(135deg, #451a03 0%, #92400e 45%, #d97706 100%);
+            box-shadow: 0 20px 35px -10px rgba(217, 119, 6, 0.40);
+        }
+        .skin-cyber {
+            background: linear-gradient(135deg, #3b0764 0%, #701a75 48%, #db2777 100%);
+            box-shadow: 0 20px 35px -10px rgba(219, 39, 119, 0.42);
+        }
+        .skin-emerald {
+            background: linear-gradient(135deg, #022c22 0%, #065f46 48%, #059669 100%);
+            box-shadow: 0 20px 35px -10px rgba(5, 150, 105, 0.42);
+        }
+        .skin-frozen {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0284c7 100%);
+            box-shadow: 0 20px 35px -10px rgba(2, 132, 199, 0.35);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake { animation: shake 0.35s ease-in-out; }
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-fast { animation: spinSlow 0.7s linear infinite; }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center bg-zinc-950 selection:bg-indigo-500 selection:text-white">
+
+    <!-- ВЕКТОРНЫЙ ЛОГОТИП LIDO BANK -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+        <defs>
+            <linearGradient id="lidoGoldLight" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FCE3A1"/>
+                <stop offset="45%" stop-color="#D4A853"/>
+                <stop offset="100%" stop-color="#8C621D"/>
+            </linearGradient>
+            <linearGradient id="lidoGoldDark" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#5E3E0E"/>
+                <stop offset="55%" stop-color="#A67A2B"/>
+                <stop offset="100%" stop-color="#E5BC68"/>
+            </linearGradient>
+            <linearGradient id="lidoEdgeShine" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#FFF5D6" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#8C621D" stop-opacity="0.2"/>
+            </linearGradient>
+        </defs>
+
+        <symbol id="logo-monolith-mark" viewBox="0 0 64 64">
+            <rect x="2" y="2" width="60" height="60" rx="16" fill="#131317" stroke="url(#lidoGoldLight)" stroke-width="1.5" stroke-opacity="0.55"/>
+            <rect x="5.5" y="5.5" width="53" height="53" rx="13" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1"/>
+            <polygon points="17,13 28.5,17.5 28.5,39.5 17,49" fill="url(#lidoGoldLight)"/>
+            <polygon points="28.5,17.5 31.5,19.5 31.5,38 28.5,39.5" fill="#6E4B14"/>
+            <polygon points="17,49 28.5,39.5 45.5,39.5 50,49" fill="url(#lidoGoldDark)"/>
+            <polygon points="28.5,39.5 31.5,38 44,38 45.5,39.5" fill="#F6D585" fill-opacity="0.7"/>
+            <line x1="17" y1="49" x2="28.5" y2="39.5" stroke="url(#lidoEdgeShine)" stroke-width="1.4"/>
+            <line x1="28.5" y1="17.5" x2="28.5" y2="39.5" stroke="#FFF4D2" stroke-opacity="0.55" stroke-width="0.9"/>
+            <g transform="translate(38, 11)">
+                <polygon points="8,0 15,4 15,12 8,16 1,12 1,4" fill="#16161B" stroke="url(#lidoGoldLight)" stroke-width="1.4"/>
+                <polyline points="4.8,8.2 7.1,10.5 11.4,5.6" fill="none" stroke="#FCE3A1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+        </symbol>
+    </svg>
+
+    <div class="w-full max-w-lg min-h-screen bg-zinc-900 sm:my-4 sm:min-h-[840px] sm:max-h-[940px] sm:rounded-[36px] sm:border sm:border-zinc-800 shadow-2xl flex flex-col overflow-hidden relative">
+
+        <!-- =========================================================
+             ЭКРАН 1: ВХОД И РЕГИСТРАЦИЯ
+             ========================================================= -->
+        <div id="authView" class="flex-1 flex flex-col justify-between p-5 sm:p-7 overflow-y-auto no-scrollbar">
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-11 h-11 rounded-2xl overflow-hidden border border-emerald-400/35 shadow-[0_6px_16px_rgba(16,185,129,0.22)] bg-[#131317] shrink-0">
+                            <svg class="w-full h-full"><use href="#logo-monolith-mark"/></svg>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <div>
+                                <span class="text-lg font-extrabold tracking-tight gold-text-gradient leading-none block">LIDO</span>
+                                <span class="text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-400 block mt-0.5">BANK</span>
+                            </div>
+                            <div class="h-6 w-[1px] bg-emerald-400/30"></div>
+                            <div class="leading-tight">
+                                <span class="text-[9px] font-extrabold tracking-[0.14em] text-emerald-300/95 uppercase block">PRO SHIELD</span>
+                                <span class="text-[8px] font-semibold tracking-[0.16em] text-zinc-400 uppercase block mt-0.5">GITHUB VAULT</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="openGhModalBtn" title="Настройка GitHub API и ключа" class="p-2.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/80 text-zinc-300 transition active:scale-95">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            </svg>
+                        </button>
+
+                        <button type="button" id="openAdminModalBtn" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-300 transition active:scale-95">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                            <span>Админ</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Плашка статуса GitHub API -->
+                <button type="button" id="ghStatusBanner" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-left transition hover:bg-amber-500/15">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="ghStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+                        <span id="ghStatusLabel" class="text-[11px] font-semibold text-amber-300 truncate">GitHub токен не задан • Нажмите для подключения</span>
+                    </div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 shrink-0 ml-2 underline">API</span>
+                </button>
+            </div>
+
+            <!-- Центральная форма входа / регистрации -->
+            <div class="my-auto py-6 space-y-5">
+                <div class="text-center space-y-1">
+                    <h1 class="text-2xl font-extrabold text-white tracking-tight">Добро пожаловать</h1>
+                    <p class="text-xs text-zinc-400">Авторизация с шифрованием AES-256-GCM + GitHub API</p>
+                </div>
+
+                <div class="grid grid-cols-2 p-1 rounded-2xl bg-zinc-950 border border-zinc-800">
+                    <button type="button" id="tabLoginBtn" class="py-2.5 rounded-xl text-xs font-bold bg-zinc-800 text-white shadow transition">
+                        Вход
+                    </button>
+                    <button type="button" id="tabRegisterBtn" class="py-2.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-zinc-200 transition">
+                        Регистрация
+                    </button>
+                </div>
+
+                <form id="authForm" class="space-y-3.5">
+                    <div>
+                        <label class="block text-[11px] font-medium text-zinc-400 mb-1.5 ml-1">Никнейм</label>
+                        <input
+                            type="text"
+                            id="authNicknameInput"
+                            placeholder="Введите ваш никнейм"
+                            maxlength="24"
+                            required
+                            class="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none rounded-2xl px-4 py-3.5 text-sm font-medium text-white placeholder-zinc-600 transition"
+                        >
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-zinc-400 mb-1.5 ml-1">Пароль (PBKDF2 • 150 000 итераций)</label>
+                        <input
+                            type="password"
+                            id="authPasswordInput"
+                            placeholder="Минимум 4 символа"
+                            maxlength="32"
+                            required
+                            class="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none rounded-2xl px-4 py-3.5 text-sm font-medium text-white placeholder-zinc-600 transition"
+                        >
+                    </div>
+
+                    <p id="authErrorMsg" class="hidden text-xs font-medium text-rose-400 text-center pt-1"></p>
+
+                    <button id="authSubmitBtn" type="submit" class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition active:scale-[0.98] mt-2 flex items-center justify-center gap-2">
+                        <span id="authSubmitText">Войти в аккаунт</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Футер с дисклеймером -->
+            <div class="text-center space-y-1">
+                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub</p>
+                <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             ЭКРАН 2: ЛИЧНЫЙ КАБИНЕТ ПОЛЬЗОВАТЕЛЯ
+             ========================================================= -->
+        <div id="userView" class="hidden flex-1 flex flex-col overflow-hidden">
+            <header class="px-5 pt-5 pb-3 flex items-center justify-between gap-2 border-b border-zinc-800/70">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl overflow-hidden border border-emerald-400/35 shadow-[0_4px_12px_rgba(16,185,129,0.2)] bg-[#131317] shrink-0">
+                        <svg class="w-full h-full"><use href="#logo-monolith-mark"/></svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-base font-extrabold tracking-tight gold-text-gradient leading-none">LIDO</h1>
+                            <span class="h-3 w-[1px] bg-emerald-400/30"></span>
+                            <span class="text-[9px] font-extrabold tracking-wider text-emerald-300/90 uppercase">PRO SHIELD</span>
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[9px] font-bold">AES-256</span>
+                        </div>
+                        <p id="userSyncSubtitle" class="text-[11px] text-zinc-400 mt-0.5 truncate">GitHub Vault • Защищённый счёт</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="userRefreshBtn" title="Синхронизировать с GitHub" class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/70 text-xs font-semibold text-indigo-300 transition active:scale-95">
+                        <svg id="userRefreshIcon" xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <polyline points="1 20 1 14 7 14"></polyline>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                        <span class="hidden sm:inline">Обновить</span>
+                    </button>
+
+                    <button type="button" id="userLogoutBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/70 text-xs font-semibold text-zinc-200 transition active:scale-95">
+                        <span>Выйти</span>
+                    </button>
+                </div>
+            </header>
+
+            <main class="flex-1 overflow-y-auto px-5 pt-4 pb-6 space-y-5 no-scrollbar">
+                <!-- Виртуальная карта -->
+                <div id="userVirtualCard" class="skin-obsidian rounded-3xl p-5 text-white relative overflow-hidden transition-all duration-300">
+                    <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+                    <div class="absolute -left-10 -bottom-12 w-36 h-36 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+
+                    <div class="flex items-center justify-between mb-4 relative z-10">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-lg overflow-hidden border border-white/25 shadow-sm bg-[#131317] shrink-0">
+                                <svg class="w-full h-full"><use href="#logo-monolith-mark"/></svg>
+                            </div>
+                            <span class="text-xs font-bold tracking-wider uppercase text-white/90">LIDO VAULT CARD</span>
+                        </div>
+                        <span id="cardStatusBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/30 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                            АКТИВНА
+                        </span>
+                    </div>
+
+                    <div class="my-4 relative z-10">
+                        <p class="text-[11px] uppercase tracking-widest text-white/70 font-medium">Доступный баланс</p>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <span id="userBalanceDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-tight">0,00</span>
+                            <span class="text-lg font-bold text-white/80">LIDO</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-end justify-between pt-3 border-t border-white/15 relative z-10">
+                        <div>
+                            <p class="text-[10px] uppercase tracking-wider text-white/60">Владелец</p>
+                            <p id="cardHolderName" class="text-sm font-bold tracking-wide mt-0.5">@user</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] uppercase tracking-wider text-white/60">Номер счёта</p>
+                            <p id="cardAccountNumber" class="text-xs font-mono font-semibold tracking-wider mt-0.5">4400 •••• 0000</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Селектор скинов карты -->
+                <div class="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between">
+                    <span class="text-xs font-semibold text-zinc-400 ml-1">Дизайн карты:</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" data-skin="obsidian" class="skin-dot w-6 h-6 rounded-full bg-indigo-600 ring-2 ring-white transition" title="Obsidian"></button>
+                        <button type="button" data-skin="gold" class="skin-dot w-6 h-6 rounded-full bg-amber-600 opacity-70 hover:opacity-100 transition" title="Royal Gold"></button>
+                        <button type="button" data-skin="cyber" class="skin-dot w-6 h-6 rounded-full bg-pink-600 opacity-70 hover:opacity-100 transition" title="Cyber Magenta"></button>
+                        <button type="button" data-skin="emerald" class="skin-dot w-6 h-6 rounded-full bg-emerald-600 opacity-70 hover:opacity-100 transition" title="Emerald Vault"></button>
+                    </div>
+                </div>
+
+                <!-- Форма перевода -->
+                <div class="bg-zinc-950/90 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                            Перевод пользователю
+                        </h2>
+                        <span class="text-[10px] font-semibold text-zinc-500">Комиссия 0%</span>
+                    </div>
+
+                    <form id="transferForm" class="space-y-3">
+                        <input
+                            type="text"
+                            id="transferRecipientInput"
+                            placeholder="Никнейм получателя"
+                            required
+                            class="w-full bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:outline-none rounded-2xl px-4 py-3 text-sm text-white placeholder-zinc-500 transition"
+                        >
+                        <div class="flex gap-2">
+                            <input
+                                type="number"
+                                id="transferAmountInput"
+                                placeholder="Сумма (LIDO)"
+                                step="0.01"
+                                min="0.01"
+                                required
+                                class="flex-1 bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:outline-none rounded-2xl px-4 py-3 text-sm font-semibold text-white placeholder-zinc-500 transition"
+                            >
+                            <button type="submit" id="transferSubmitBtn" class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition active:scale-95">
+                                Отправить
+                            </button>
+                        </div>
+                        <p id="transferStatusMsg" class="hidden text-xs font-medium text-center"></p>
+                    </form>
+                </div>
+
+                <!-- История операций -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">История транзакций</h3>
+                        <span id="txCountBadge" class="text-[11px] font-semibold text-zinc-500">0 опер.</span>
+                    </div>
+                    <div id="userTxList" class="space-y-2"></div>
+                </div>
+            </main>
+        </div>
+
+        <!-- =========================================================
+             ЭКРАН 3: ПАНЕЛЬ АДМИНИСТРАТОРА
+             ========================================================= -->
+        <div id="adminView" class="hidden flex-1 flex flex-col overflow-hidden">
+            <header class="px-5 pt-5 pb-3 flex items-center justify-between border-b border-amber-500/25 bg-amber-500/5">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <div>
+                        <h2 class="text-sm font-extrabold text-amber-300 tracking-wide uppercase">PRO SHIELD • АДМИН-ЦЕНТР</h2>
+                        <p class="text-[10px] text-zinc-400">Управление зашифрованным реестром GitHub</p>
+                    </div>
+                </div>
+                <button type="button" id="adminExitBtn" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 border border-zinc-700">
+                    Закрыть
+                </button>
+            </header>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-4 no-scrollbar">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
+                        <p class="text-[10px] uppercase text-zinc-500 font-bold">Всего клиентов</p>
+                        <p id="adminTotalUsers" class="text-xl font-extrabold text-white mt-1">0</p>
+                    </div>
+                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
+                        <p class="text-[10px] uppercase text-zinc-500 font-bold">Эмиссия LIDO</p>
+                        <p id="adminTotalSupply" class="text-xl font-extrabold text-amber-400 mt-1">0.00</p>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Клиенты хранилища</h3>
+                    <div id="adminUsersList" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             МОДАЛЬНОЕ ОКНО: НАСТРОЙКА GITHUB API И ШИФРОВАНИЯ
+             ========================================================= -->
+        <div id="ghModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-5 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-extrabold text-white">Подключение GitHub Vault API</h3>
+                    <button type="button" id="closeGhModalBtn" class="text-zinc-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+                </div>
+
+                <p class="text-xs text-zinc-400 leading-relaxed">
+                    Токен сохраняется локально в вашем браузере (<code class="text-zinc-300">localStorage</code>) и используется для чтения/записи зашифрованного файла <code class="text-emerald-300">vault_db.json</code> в репозиторий.
+                </p>
+
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Owner (Логин)</label>
+                            <input type="text" id="ghOwnerInput" value="lidobank" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Repo (Репозиторий)</label>
+                            <input type="text" id="ghRepoInput" value="LidoBank" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-zinc-400 mb-1">GitHub Personal Access Token (PAT)</label>
+                        <input type="password" id="ghTokenInput" placeholder="ghp_xxxxxxxxxxxx или github_pat_xxxx" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-zinc-400 mb-1">256-битный мастер-ключ (Base64)</label>
+                        <input type="text" id="ghMasterKeyInput" value="KicFsTNAs77JNg36Uew9F+HgrcIbfuBUYqNXf17arRg=" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs font-mono text-emerald-300 focus:border-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" id="saveGhSettingsBtn" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">
+                        Сохранить и подключить
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             МОДАЛЬНОЕ ОКНО: ВХОД В АДМИН-ПАНЕЛЬ
+             ========================================================= -->
+        <div id="adminModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="w-full max-w-sm bg-zinc-900 border border-amber-500/30 rounded-3xl p-5 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-extrabold text-amber-300">Доступ администратора</h3>
+                    <button type="button" id="closeAdminModalBtn" class="text-zinc-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+                </div>
+                <p class="text-xs text-zinc-400">Введите мастер-код доступа администратора.</p>
+                <input type="password" id="adminPinInput" placeholder="Мастер-код" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-xl px-4 py-3 text-sm text-white">
+                <p id="adminPinError" class="hidden text-xs text-rose-400 text-center">Неверный код доступа</p>
+                <button type="button" id="confirmAdminPinBtn" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold transition">
+                    Войти в PRO SHIELD
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- =========================================================
+         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2) И GITHUB API
+         ========================================================= -->
+    <script>
+        (function () {
+            const DEFAULT_CONFIG = {
+                owner: "lidobank",
+                repo: "LidoBank",
+                path: "vault_db.json",
+                branch: "main",
+                masterKeyBase64: "KicFsTNAs77JNg36Uew9F+HgrcIbfuBUYqNXf17arRg="
+            };
+
+            const LOCAL_CACHE_KEY = "lido_vault_cache_v4";
+            const SESSION_KEY = "lido_vault_session_v4";
+            const ADMIN_PIN_HASH = "8224f09579333a9e2b65934c88c48d88a8f26a192a008238398c35f1b71f3b74";
+
+            let authMode = "login";
+            let currentUser = null;
+            let currentFileSha = null;
+
+            function getVaultConfig() {
+                return {
+                    owner: localStorage.getItem("lido_gh_owner") || DEFAULT_CONFIG.owner,
+                    repo: localStorage.getItem("lido_gh_repo") || DEFAULT_CONFIG.repo,
+                    path: DEFAULT_CONFIG.path,
+                    branch: DEFAULT_CONFIG.branch,
+                    masterKeyBase64: localStorage.getItem("lido_master_key") || DEFAULT_CONFIG.masterKeyBase64,
+                    token: localStorage.getItem("lido_gh_token") || ""
+                };
+            }
+
+            // --- КРИПТОГРАФИЯ LidoSecurity (AES-256-GCM + PBKDF2 SHA-256) ---
+            const LidoSecurity = {
+                bufToBase64(buffer) {
+                    const bytes = new Uint8Array(buffer);
+                    let binary = "";
+                    for (let i = 0; i < bytes.byteLength; i++) {
+                        binary += String.fromCharCode(bytes[i]);
+                    }
+                    return btoa(binary);
+                },
+                base64ToBuf(base64) {
+                    return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+                },
+                async sha256Hex(text) {
+                    const data = new TextEncoder().encode(text);
+                    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+                    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+                },
+                async getMasterCryptoKey() {
+                    const cfg = getVaultConfig();
+                    const rawKey = this.base64ToBuf(cfg.masterKeyBase64);
+                    return crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+                },
+                async hashPassword(password, saltText) {
+                    const enc = new TextEncoder();
+                    const baseKey = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+                    const bits = await crypto.subtle.deriveBits(
+                        { name: "PBKDF2", salt: enc.encode(saltText), iterations: 150000, hash: "SHA-256" },
+                        baseKey,
+                        256
+                    );
+                    return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, "0")).join("");
+                },
+                async encryptWithKey(dataObj, cryptoKey) {
+                    const iv = crypto.getRandomValues(new Uint8Array(12));
+                    const encoded = new TextEncoder().encode(JSON.stringify(dataObj));
+                    const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, cryptoKey, encoded);
+                    return {
+                        alg: "AES-256-GCM",
+                        iv: this.bufToBase64(iv),
+                        payload: this.bufToBase64(cipher)
+                    };
+                },
+                async decryptWithKey(packet, cryptoKey) {
+                    const iv = this.base64ToBuf(packet.iv);
+                    const cipher = this.base64ToBuf(packet.payload);
+                    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, cryptoKey, cipher);
+                    return JSON.parse(new TextDecoder().decode(decrypted));
+                }
+            };
+
+            // --- РАБОТА С GITHUB API ---
+            function updateGhStatusBanner() {
+                const cfg = getVaultConfig();
+                const dot = document.getElementById("ghStatusDot");
+                const label = document.getElementById("ghStatusLabel");
+
+                if (cfg.token) {
+                    dot.className = "w-2 h-2 rounded-full bg-emerald-400 shrink-0";
+                    label.className = "text-[11px] font-semibold text-emerald-300 truncate";
+                    label.textContent = `GitHub API подключён (${cfg.owner}/${cfg.repo})`;
+                } else {
+                    dot.className = "w-2 h-2 rounded-full bg-amber-400 shrink-0";
+                    label.className = "text-[11px] font-semibold text-amber-300 truncate";
+                    label.textContent = "GitHub токен не задан • Нажмите для подключения";
+                }
+            }
+
+            async function loadVaultDatabase() {
+                const cfg = getVaultConfig();
+                if (!cfg.token) {
+                    try {
+                        return JSON.parse(localStorage.getItem(LOCAL_CACHE_KEY)) || { users: {}, transactions: [] };
+                    } catch {
+                        return { users: {}, transactions: [] };
+                    }
+                }
+
+                const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${cfg.path}?ref=${cfg.branch}`;
+                const response = await fetch(url, {
+                    cache: "no-store",
+                    headers: {
+                        "Authorization": `Bearer ${cfg.token}`,
+                        "Accept": "application/vnd.github+json"
+                    }
+                });
+
+                if (response.status === 404) {
+                    currentFileSha = null;
+                    return { users: {}, transactions: [] };
+                }
+                if (!response.ok) {
+                    throw new Error(`Ошибка GitHub API (${response.status}): проверьте токен и права repo`);
+                }
+
+                const fileData = await response.json();
+                currentFileSha = fileData.sha;
+
+                const decodedText = new TextDecoder().decode(
+                    LidoSecurity.base64ToBuf(fileData.content.replace(/\n/g, ""))
+                );
+                const rawJson = JSON.parse(decodedText);
+                if (!rawJson || !rawJson.payload) {
+                    return { users: {}, transactions: [] };
+                }
+
+                const masterKey = await LidoSecurity.getMasterCryptoKey();
+                const db = await LidoSecurity.decryptWithKey(rawJson, masterKey);
+                localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(db));
+                return db;
+            }
+
+            async function saveVaultDatabase(dbObject) {
+                localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(dbObject));
+                const cfg = getVaultConfig();
+                if (!cfg.token) return;
+
+                const masterKey = await LidoSecurity.getMasterCryptoKey();
+                const encryptedContainer = await LidoSecurity.encryptWithKey(dbObject, masterKey);
+                const jsonString = JSON.stringify(encryptedContainer, null, 2);
+                const base64Content = LidoSecurity.bufToBase64(new TextEncoder().encode(jsonString));
+
+                const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${cfg.path}`;
+                const body = {
+                    message: "Vault sync: encrypted container update",
+                    content: base64Content,
+                    branch: cfg.branch
+                };
+                if (currentFileSha) {
+                    body.sha = currentFileSha;
+                }
+
+                const response = await fetch(url, {
+                    method: "PUT",
+                    headers: {
+                        "Authorization": `Bearer ${cfg.token}`,
+                        "Accept": "application/vnd.github+json",
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(body)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Ошибка записи в GitHub (${response.status})`);
+                }
+                const resData = await response.json();
+                if (resData.content && resData.content.sha) {
+                    currentFileSha = resData.content.sha;
+                }
+            }
+
+            function generateAccountNumber(nickname) {
+                let hash = 0;
+                for (let i = 0; i < nickname.length; i++) {
+                    hash = ((hash << 5) - hash) + nickname.charCodeAt(i);
+                    hash |= 0;
+                }
+                return `4400 •••• ${String(Math.abs(hash)).padStart(4, "0").slice(0, 4)}`;
+            }
+
+            // --- АВТОРИЗАЦИЯ ---
+            const tabLoginBtn = document.getElementById("tabLoginBtn");
+            const tabRegisterBtn = document.getElementById("tabRegisterBtn");
+            const authSubmitText = document.getElementById("authSubmitText");
+            const authErrorMsg = document.getElementById("authErrorMsg");
+
+            function setAuthMode(mode) {
+                authMode = mode;
+                authErrorMsg.classList.add("hidden");
+                if (mode === "login") {
+                    tabLoginBtn.className = "py-2.5 rounded-xl text-xs font-bold bg-zinc-800 text-white shadow transition";
+                    tabRegisterBtn.className = "py-2.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-zinc-200 transition";
+                    authSubmitText.textContent = "Войти в аккаунт";
+                } else {
+                    tabRegisterBtn.className = "py-2.5 rounded-xl text-xs font-bold bg-zinc-800 text-white shadow transition";
+                    tabLoginBtn.className = "py-2.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-zinc-200 transition";
+                    authSubmitText.textContent = "Создать защищённый счёт";
+                }
+            }
+
+            tabLoginBtn.addEventListener("click", () => setAuthMode("login"));
+            tabRegisterBtn.addEventListener("click", () => setAuthMode("register"));
+
+            function showAuthError(msg) {
+                authErrorMsg.textContent = msg;
+                authErrorMsg.classList.remove("hidden");
+                const form = document.getElementById("authForm");
+                form.classList.remove("animate-shake");
+                void form.offsetWidth;
+                form.classList.add("animate-shake");
+            }
+
+            document.getElementById("authForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                authErrorMsg.classList.add("hidden");
+
+                const btn = document.getElementById("authSubmitBtn");
+                const nickname = document.getElementById("authNicknameInput").value.trim().toLowerCase();
+                const password = document.getElementById("authPasswordInput").value;
+
+                if (nickname.length < 2) return showAuthError("Никнейм должен содержать минимум 2 символа");
+                if (password.length < 4) return showAuthError("Пароль должен содержать минимум 4 символа");
+
+                btn.disabled = true;
+                authSubmitText.textContent = "Шифрование и проверка...";
+
+                try {
+                    const db = await loadVaultDatabase();
+                    const passHash = await LidoSecurity.hashPassword(password, nickname);
+
+                    if (authMode === "register") {
+                        if (db.users[nickname]) {
+                            return showAuthError("Этот никнейм уже занят");
+                        }
+                        const newUser = {
+                            nickname,
+                            passwordHash: passHash,
+                            balance: 0.00,
+                            frozen: false,
+                            skin: "obsidian",
+                            accountNumber: generateAccountNumber(nickname),
+                            createdAt: new Date().toISOString()
+                        };
+                        db.users[nickname] = newUser;
+                        await saveVaultDatabase(db);
+                        enterUserCabinet(newUser, db);
+                    } else {
+                        const existing = db.users[nickname];
+                        if (!existing) {
+                            return showAuthError("Пользователь не найден. Переключитесь на «Регистрацию».");
+                        }
+                        if (existing.passwordHash !== passHash) {
+                            return showAuthError("Неверный пароль");
+                        }
+                        enterUserCabinet(existing, db);
+                    }
+                } catch (err) {
+                    showAuthError(err.message || "Ошибка соединения с хранилищем");
+                } finally {
+                    btn.disabled = false;
+                    authSubmitText.textContent = authMode === "login" ? "Войти в аккаунт" : "Создать защищённый счёт";
+                }
+            });
+
+            // --- ЛИЧНЫЙ КАБИНЕТ ---
+            function enterUserCabinet(user, dbObj) {
+                currentUser = user;
+                sessionStorage.setItem(SESSION_KEY, user.nickname);
+
+                document.getElementById("authView").classList.add("hidden");
+                document.getElementById("adminView").classList.add("hidden");
+                document.getElementById("userView").classList.remove("hidden");
+
+                renderUserCabinet(dbObj);
+            }
+
+            function renderUserCabinet(dbObj) {
+                if (!currentUser) return;
+                const db = dbObj || JSON.parse(localStorage.getItem(LOCAL_CACHE_KEY) || '{"users":{},"transactions":[]}');
+                const freshUser = db.users[currentUser.nickname] || currentUser;
+                currentUser = freshUser;
+
+                document.getElementById("userBalanceDisplay").textContent = Number(freshUser.balance).toLocaleString("ru-RU", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                document.getElementById("cardHolderName").textContent = "@" + freshUser.nickname;
+                document.getElementById("cardAccountNumber").textContent = freshUser.accountNumber;
+
+                const cardEl = document.getElementById("userVirtualCard");
+                const badgeEl = document.getElementById("cardStatusBadge");
+
+                if (freshUser.frozen) {
+                    cardEl.className = "skin-frozen rounded-3xl p-5 text-white relative overflow-hidden transition-all duration-300";
+                    badgeEl.className = "px-2.5 py-0.5 rounded-full bg-sky-400/20 border border-sky-300/30 text-[10px] font-bold uppercase tracking-wider text-sky-200";
+                    badgeEl.textContent = "ЗАМОРОЖЕНА";
+                } else {
+                    cardEl.className = `skin-${freshUser.skin || "obsidian"} rounded-3xl p-5 text-white relative overflow-hidden transition-all duration-300`;
+                    badgeEl.className = "px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/30 text-[10px] font-bold uppercase tracking-wider text-emerald-200";
+                    badgeEl.textContent = "АКТИВНА";
+                }
+
+                document.querySelectorAll(".skin-dot").forEach(btn => {
+                    const isSelected = btn.dataset.skin === (freshUser.skin || "obsidian");
+                    btn.classList.toggle("ring-2", isSelected);
+                    btn.classList.toggle("ring-white", isSelected);
+                    btn.classList.toggle("opacity-70", !isSelected);
+                });
+
+                const userTxs = (db.transactions || []).filter(
+                    tx => tx.from === freshUser.nickname || tx.to === freshUser.nickname
+                );
+                document.getElementById("txCountBadge").textContent = `${userTxs.length} опер.`;
+
+                const listEl = document.getElementById("userTxList");
+                if (userTxs.length === 0) {
+                    listEl.innerHTML = `<div class="text-center py-8 bg-zinc-950/50 border border-zinc-800/60 rounded-2xl text-xs text-zinc-500">История операций пока пуста</div>`;
+                } else {
+                    listEl.innerHTML = userTxs.map(tx => {
+                        const isIncoming = tx.to === freshUser.nickname;
+                        const sign = isIncoming ? "+" : "-";
+                        const colorClass = isIncoming ? "text-emerald-400" : "text-rose-400";
+                        const title = isIncoming ? `От @${tx.from}` : `Списание / Перевод @${tx.to}`;
+                        return `
+                            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800/80">
+                                <div>
+                                    <p class="text-xs font-bold text-white">${title}</p>
+                                    <p class="text-[10px] text-zinc-500 mt-0.5">${tx.date}</p>
+                                </div>
+                                <span class="text-xs font-extrabold ${colorClass}">${sign}${Number(tx.amount).toFixed(2)} LIDO</span>
+                            </div>
+                        `;
+                    }).join("");
+                }
+            }
+
+            // Смена скина карты
+            document.querySelectorAll(".skin-dot").forEach(btn => {
+                btn.addEventListener("click", async () => {
+                    if (!currentUser || currentUser.frozen) return;
+                    try {
+                        const db = await loadVaultDatabase();
+                        db.users[currentUser.nickname].skin = btn.dataset.skin;
+                        await saveVaultDatabase(db);
+                        renderUserCabinet(db);
+                    } catch (e) {
+                        console.error(e);
+                    }
+                });
+            });
+
+            // Перевод средств
+            document.getElementById("transferForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                if (!currentUser) return;
+
+                const statusEl = document.getElementById("transferStatusMsg");
+                const recipient = document.getElementById("transferRecipientInput").value.trim().toLowerCase();
+                const amount = parseFloat(document.getElementById("transferAmountInput").value);
+                const btn = document.getElementById("transferSubmitBtn");
+
+                const showTransferStatus = (text, ok) => {
+                    statusEl.textContent = text;
+                    statusEl.className = `text-xs font-semibold text-center ${ok ? "text-emerald-400" : "text-rose-400"}`;
+                    statusEl.classList.remove("hidden");
+                };
+
+                btn.disabled = true;
+                try {
+                    const db = await loadVaultDatabase();
+                    const sender = db.users[currentUser.nickname];
+
+                    if (sender.frozen) return showTransferStatus("Ваш счёт заморожен службой безопасности", false);
+                    if (!recipient || recipient === sender.nickname) return showTransferStatus("Некорректный получатель", false);
+                    if (!db.users[recipient]) return showTransferStatus("Получатель с таким никнеймом не найден", false);
+                    if (isNaN(amount) || amount <= 0) return showTransferStatus("Введите корректную сумму", false);
+                    if (sender.balance < amount) return showTransferStatus("Недостаточно средств на балансе", false);
+
+                    sender.balance = Number((sender.balance - amount).toFixed(2));
+                    db.users[recipient].balance = Number((db.users[recipient].balance + amount).toFixed(2));
+
+                    db.transactions.unshift({
+                        id: "tx_" + Date.now(),
+                        from: sender.nickname,
+                        to: recipient,
+                        amount,
+                        date: new Date().toLocaleString("ru-RU")
+                    });
+
+                    await saveVaultDatabase(db);
+                    document.getElementById("transferRecipientInput").value = "";
+                    document.getElementById("transferAmountInput").value = "";
+                    showTransferStatus(`Отправлено ${amount.toFixed(2)} LIDO пользователю @${recipient}`, true);
+                    renderUserCabinet(db);
+                } catch (err) {
+                    showTransferStatus(err.message || "Ошибка перевода", false);
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            // Обновление с GitHub
+            document.getElementById("userRefreshBtn").addEventListener("click", async () => {
+                const icon = document.getElementById("userRefreshIcon");
+                icon.classList.add("animate-spin-fast");
+                try {
+                    const db = await loadVaultDatabase();
+                    renderUserCabinet(db);
+                } finally {
+                    setTimeout(() => icon.classList.remove("animate-spin-fast"), 400);
+                }
+            });
+
+            document.getElementById("userLogoutBtn").addEventListener("click", () => {
+                currentUser = null;
+                sessionStorage.removeItem(SESSION_KEY);
+                document.getElementById("userView").classList.add("hidden");
+                document.getElementById("authView").classList.remove("hidden");
+                document.getElementById("authPasswordInput").value = "";
+            });
+
+            // --- МОДАЛЬНОЕ ОКНО GITHUB API ---
+            const ghModal = document.getElementById("ghModal");
+            function openGhModal() {
+                const cfg = getVaultConfig();
+                document.getElementById("ghOwnerInput").value = cfg.owner;
+                document.getElementById("ghRepoInput").value = cfg.repo;
+                document.getElementById("ghTokenInput").value = cfg.token;
+                document.getElementById("ghMasterKeyInput").value = cfg.masterKeyBase64;
+                ghModal.classList.remove("hidden");
+            }
+            document.getElementById("openGhModalBtn").addEventListener("click", openGhModal);
+            document.getElementById("ghStatusBanner").addEventListener("click", openGhModal);
+            document.getElementById("closeGhModalBtn").addEventListener("click", () => ghModal.classList.add("hidden"));
+
+            document.getElementById("saveGhSettingsBtn").addEventListener("click", () => {
+                localStorage.setItem("lido_gh_owner", document.getElementById("ghOwnerInput").value.trim() || "lidobank");
+                localStorage.setItem("lido_gh_repo", document.getElementById("ghRepoInput").value.trim() || "LidoBank");
+                localStorage.setItem("lido_gh_token", document.getElementById("ghTokenInput").value.trim());
+                localStorage.setItem("lido_master_key", document.getElementById("ghMasterKeyInput").value.trim() || DEFAULT_CONFIG.masterKeyBase64);
+                currentFileSha = null;
+                updateGhStatusBanner();
+                ghModal.classList.add("hidden");
+            });
+
+            // --- АДМИН-ПАНЕЛЬ ---
+            const adminModal = document.getElementById("adminModal");
+            document.getElementById("openAdminModalBtn").addEventListener("click", () => {
+                document.getElementById("adminPinError").classList.add("hidden");
+                document.getElementById("adminPinInput").value = "";
+                adminModal.classList.remove("hidden");
+            });
+            document.getElementById("closeAdminModalBtn").addEventListener("click", () => adminModal.classList.add("hidden"));
+
+            document.getElementById("confirmAdminPinBtn").addEventListener("click", async () => {
+                const pin = document.getElementById("adminPinInput").value;
+                const enteredHash = await LidoSecurity.sha256Hex(pin);
+                if (enteredHash === ADMIN_PIN_HASH) {
                     adminModal.classList.add("hidden");
                     document.getElementById("authView").classList.add("hidden");
                     document.getElementById("adminView").classList.remove("hidden");
