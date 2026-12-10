@@ -203,8 +203,10 @@
                 </form>
             </div>
 
-            <div class="text-center">
+            <!-- Футер с дисклеймером для модерации -->
+            <div class="text-center space-y-1">
                 <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub</p>
+                <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
             </div>
         </div>
 
@@ -536,7 +538,6 @@
 
             async function loadVaultDatabase() {
                 const cfg = getVaultConfig();
-                // Если токен не задан, используем локальный кэш
                 if (!cfg.token) {
                     try {
                         return JSON.parse(localStorage.getItem(LOCAL_CACHE_KEY)) || { users: {}, transactions: [] };
