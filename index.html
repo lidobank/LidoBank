@@ -205,7 +205,7 @@
 
             <!-- Футер с дисклеймером -->
             <div class="text-center space-y-1">
-                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.3</p>
+                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.4</p>
                 <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
             </div>
         </div>
@@ -411,7 +411,7 @@
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
                     <div>
                         <h2 class="text-sm font-extrabold text-amber-300 tracking-wide uppercase">PRO SHIELD • АДМИН-ЦЕНТР</h2>
-                        <p class="text-[10px] text-zinc-400">Клиенты, промокоды и магазин</p>
+                        <p class="text-[10px] text-zinc-400">Клиенты, промокоды и выдача товаров</p>
                     </div>
                 </div>
                 <button type="button" id="adminExitBtn" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 border border-zinc-700">
@@ -430,8 +430,8 @@
                         <p id="adminTotalSupply" class="text-lg font-extrabold text-amber-400 mt-0.5">0.00</p>
                     </div>
                     <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3">
-                        <p class="text-[10px] uppercase text-zinc-500 font-bold">Товары</p>
-                        <p id="adminTotalProducts" class="text-lg font-extrabold text-emerald-400 mt-0.5">0</p>
+                        <p class="text-[10px] uppercase text-zinc-500 font-bold">К выдаче</p>
+                        <p id="adminPendingOrders" class="text-lg font-extrabold text-emerald-400 mt-0.5">0</p>
                     </div>
                 </div>
 
@@ -482,7 +482,7 @@
                 <div class="bg-zinc-950 border border-amber-500/25 rounded-3xl p-4 space-y-3">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🛍️ Управление магазином</h3>
-                        <span class="text-[10px] text-zinc-500">Витрина LIDO</span>
+                        <span class="text-[10px] text-zinc-500">Витрина и выдача</span>
                     </div>
 
                     <form id="adminAddProductForm" class="space-y-2.5">
@@ -538,7 +538,7 @@
                         </button>
                     </form>
 
-                    <div id="adminProductsList" class="space-y-2 pt-2 border-t border-zinc-800/80"></div>
+                    <div id="adminProductsList" class="space-y-2.5 pt-2 border-t border-zinc-800/80"></div>
                 </div>
 
                 <!-- Блок управления клиентами -->
@@ -615,7 +615,7 @@
     </div>
 
     <!-- =========================================================
-         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), МАГАЗИНА, ПРОМОКОДОВ И GITHUB API
+         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), МАГАЗИНА, ВЫДАЧИ И GITHUB API
          ========================================================= -->
     <script>
         (function () {
@@ -698,6 +698,7 @@
                 if (!Array.isArray(db.transactions)) db.transactions = [];
                 if (!Array.isArray(db.products)) db.products = [];
                 if (!Array.isArray(db.promocodes)) db.promocodes = [];
+                if (!Array.isArray(db.orders)) db.orders = [];
                 return db;
             }
 
@@ -1051,18 +1052,26 @@
                 if (purchases.length === 0) {
                     purchasesListEl.innerHTML = `<div class="text-center py-5 bg-zinc-950/40 border border-zinc-800/50 rounded-2xl text-[11px] text-zinc-500">Вы ещё ничего не покупали</div>`;
                 } else {
-                    purchasesListEl.innerHTML = purchases.map(item => `
-                        <div class="flex items-center justify-between p-3 rounded-2xl bg-zinc-950/70 border border-zinc-800/70">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="text-base">${escapeHtml(item.emoji || "🎁")}</span>
-                                <div class="min-w-0">
-                                    <p class="text-xs font-bold text-zinc-200 truncate">${escapeHtml(item.title)}</p>
-                                    <p class="text-[10px] text-zinc-500">${escapeHtml(item.date)}</p>
+                    purchasesListEl.innerHTML = purchases.map(item => {
+                        const statusBadge = item.delivered
+                            ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-bold text-emerald-300">Выдано</span>`
+                            : `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-bold text-amber-300">Ожидает выдачи</span>`;
+                        return `
+                            <div class="flex items-center justify-between p-3 rounded-2xl bg-zinc-950/70 border border-zinc-800/70 gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="text-base">${escapeHtml(item.emoji || "🎁")}</span>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5">
+                                            <p class="text-xs font-bold text-zinc-200 truncate">${escapeHtml(item.title)}</p>
+                                            ${statusBadge}
+                                        </div>
+                                        <p class="text-[10px] text-zinc-500 mt-0.5">${escapeHtml(item.date)}</p>
+                                    </div>
                                 </div>
+                                <span class="text-[11px] font-bold text-amber-300 shrink-0">${Number(item.price).toFixed(2)} LIDO</span>
                             </div>
-                            <span class="text-[11px] font-bold text-amber-300 shrink-0">${Number(item.price).toFixed(2)} LIDO</span>
-                        </div>
-                    `).join("");
+                        `;
+                    }).join("");
                 }
             }
 
@@ -1164,15 +1173,37 @@
 
                     if (!Array.isArray(buyer.purchases)) buyer.purchases = [];
                     const nowStr = new Date().toLocaleString("ru-RU");
+                    const purchaseId = "pur_" + Date.now();
 
                     buyer.purchases.unshift({
-                        id: "pur_" + Date.now(),
+                        id: purchaseId,
                         productId: product.id,
                         emoji: product.emoji || "🎁",
                         title: product.title,
                         price,
+                        delivered: false,
                         date: nowStr
                     });
+
+                    // Добавляем или суммируем в очередь выдачи для администратора
+                    const existingOrder = db.orders.find(
+                        o => o.productId === product.id && o.nickname === buyer.nickname
+                    );
+                    if (existingOrder) {
+                        existingOrder.qty = Number(existingOrder.qty || 1) + 1;
+                        existingOrder.date = nowStr;
+                        if (!Array.isArray(existingOrder.purchaseIds)) existingOrder.purchaseIds = [];
+                        existingOrder.purchaseIds.push(purchaseId);
+                    } else {
+                        db.orders.unshift({
+                            id: "ord_" + Date.now(),
+                            productId: product.id,
+                            nickname: buyer.nickname,
+                            qty: 1,
+                            purchaseIds: [purchaseId],
+                            date: nowStr
+                        });
+                    }
 
                     db.transactions.unshift({
                         id: "tx_" + Date.now(),
@@ -1425,6 +1456,29 @@
                 }
             });
 
+            // Отметка о выдаче товара (убирает покупателя из очереди выдачи)
+            window.__lidoAdminCompleteOrder = async (orderId) => {
+                const db = await loadVaultDatabase();
+                const order = db.orders.find(o => o.id === orderId);
+                if (!order) return;
+
+                // Помечаем покупки у пользователя как выданные
+                const user = db.users[order.nickname];
+                if (user && Array.isArray(user.purchases)) {
+                    user.purchases.forEach(pur => {
+                        if (Array.isArray(order.purchaseIds) && order.purchaseIds.includes(pur.id)) {
+                            pur.delivered = true;
+                        } else if (pur.productId === order.productId && !pur.delivered) {
+                            pur.delivered = true;
+                        }
+                    });
+                }
+
+                db.orders = db.orders.filter(o => o.id !== orderId);
+                await saveVaultDatabase(db);
+                await renderAdminPanel();
+            };
+
             window.__lidoAdminDeleteProduct = async (productId) => {
                 const db = await loadVaultDatabase();
                 db.products = db.products.filter(p => p.id !== productId);
@@ -1447,11 +1501,13 @@
                     const users = Object.values(db.users || {});
                     const products = db.products || [];
                     const promocodes = db.promocodes || [];
+                    const orders = db.orders || [];
                     const totalSupply = users.reduce((sum, u) => sum + Number(u.balance || 0), 0);
+                    const totalPendingQty = orders.reduce((sum, o) => sum + Number(o.qty || 1), 0);
 
                     document.getElementById("adminTotalUsers").textContent = users.length;
                     document.getElementById("adminTotalSupply").textContent = totalSupply.toFixed(2);
-                    document.getElementById("adminTotalProducts").textContent = products.length;
+                    document.getElementById("adminPendingOrders").textContent = totalPendingQty;
 
                     // Список промокодов в админке
                     if (promocodes.length === 0) {
@@ -1470,24 +1526,55 @@
                         `).join("");
                     }
 
-                    // Список товаров в админке
+                    // Список товаров в админке + кто купил и сколько штук (под описанием)
                     if (products.length === 0) {
                         prodsContainer.innerHTML = `<p class="text-[11px] text-zinc-500 text-center py-2">Товаров пока нет</p>`;
                     } else {
-                        prodsContainer.innerHTML = products.map(p => `
-                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900/90 border border-zinc-800">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <span class="text-base">${escapeHtml(p.emoji || "🎁")}</span>
-                                    <div class="min-w-0">
-                                        <p class="text-xs font-bold text-white truncate">${escapeHtml(p.title)}</p>
-                                        <p class="text-[10px] text-amber-300 font-semibold">${Number(p.price).toFixed(2)} LIDO • ${p.stock === null || p.stock === undefined ? "∞ шт." : p.stock + " шт."}</p>
+                        prodsContainer.innerHTML = products.map(p => {
+                            const productOrders = orders.filter(o => o.productId === p.id);
+                            const buyersBlock = productOrders.length > 0
+                                ? `
+                                    <div class="mt-2.5 pt-2 border-t border-zinc-800/80 space-y-1.5">
+                                        <p class="text-[10px] font-bold uppercase tracking-wider text-amber-300/90">Ожидают выдачи:</p>
+                                        ${productOrders.map(ord => `
+                                            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25">
+                                                <div class="min-w-0">
+                                                    <span class="text-[11px] font-bold text-white">@${escapeHtml(ord.nickname)}</span>
+                                                    <span class="text-[11px] font-extrabold text-amber-300 ml-1">— ${ord.qty} шт.</span>
+                                                    <span class="block text-[9px] text-zinc-400">${escapeHtml(ord.date)}</span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onclick="window.__lidoAdminCompleteOrder('${ord.id}')"
+                                                    class="px-2.5 py-1 rounded-md bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-[10px] font-extrabold shrink-0 transition active:scale-95"
+                                                >
+                                                    ✓ Выдано
+                                                </button>
+                                            </div>
+                                        `).join("")}
                                     </div>
+                                `
+                                : `<p class="mt-1.5 text-[10px] text-zinc-500">Невыданных заказов нет</p>`;
+
+                            return `
+                                <div class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="flex items-start gap-2 min-w-0">
+                                            <span class="text-lg leading-none mt-0.5">${escapeHtml(p.emoji || "🎁")}</span>
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-bold text-white truncate">${escapeHtml(p.title)}</p>
+                                                ${p.description ? `<p class="text-[11px] text-zinc-400 mt-0.5 break-words">${escapeHtml(p.description)}</p>` : ""}
+                                                <p class="text-[10px] text-amber-300 font-semibold mt-0.5">${Number(p.price).toFixed(2)} LIDO • ${p.stock === null || p.stock === undefined ? "∞ шт." : p.stock + " шт."}</p>
+                                            </div>
+                                        </div>
+                                        <button type="button" onclick="window.__lidoAdminDeleteProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[10px] font-bold text-rose-300 shrink-0">
+                                            Удалить
+                                        </button>
+                                    </div>
+                                    ${buyersBlock}
                                 </div>
-                                <button type="button" onclick="window.__lidoAdminDeleteProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[10px] font-bold text-rose-300 shrink-0">
-                                    Удалить
-                                </button>
-                            </div>
-                        `).join("");
+                            `;
+                        }).join("");
                     }
 
                     // Список пользователей в админке
