@@ -205,7 +205,7 @@
 
             <!-- Футер с дисклеймером -->
             <div class="text-center space-y-1">
-                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.5</p>
+                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.6</p>
                 <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
             </div>
         </div>
@@ -1052,7 +1052,7 @@
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button
                                     type="button"
-                                    onclick="window.__lidoCopyCheck('${escapeHtml(chk.code)}', ${Number(chk.amount).toFixed(2)})"
+                                    onclick="window.__lidoCopyCheck('${escapeHtml(chk.code)}')"
                                     class="px-2.5 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/30 text-[10px] font-bold text-indigo-200 transition active:scale-95"
                                 >
                                     Копировать
@@ -1286,13 +1286,21 @@
                 }
             });
 
-            window.__lidoCopyCheck = async (code, amount) => {
-                const shareText = `🎁 Подарочный чек LIDO Bank на ${amount} LIDO!\nКод для активации: ${code}`;
+            // Копирование только самого кода чека
+            window.__lidoCopyCheck = async (code) => {
                 try {
-                    await navigator.clipboard.writeText(shareText);
-                    showCheckStatus(`Скопировано в буфер: ${code}`, true);
+                    await navigator.clipboard.writeText(code);
+                    showCheckStatus(`Код чека скопирован: ${code}`, true);
                 } catch {
-                    showCheckStatus(`Код чека: ${code}`, true);
+                    const tmp = document.createElement("textarea");
+                    tmp.value = code;
+                    tmp.style.position = "fixed";
+                    tmp.style.opacity = "0";
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(tmp);
+                    showCheckStatus(`Код чека скопирован: ${code}`, true);
                 }
             };
 
