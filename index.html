@@ -205,7 +205,7 @@
 
             <!-- Футер с дисклеймером -->
             <div class="text-center space-y-1">
-                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.4</p>
+                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.5</p>
                 <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
             </div>
         </div>
@@ -287,7 +287,7 @@
                 <!-- Навигация внутри кабинета: Кошелёк / Магазин -->
                 <div class="grid grid-cols-2 p-1 rounded-2xl bg-zinc-950 border border-zinc-800">
                     <button type="button" id="navWalletTab" class="py-2.5 rounded-xl text-xs font-bold bg-zinc-800 text-white shadow transition">
-                        💳 Кошелёк и переводы
+                        💳 Кошелёк и чеки
                     </button>
                     <button type="button" id="navShopTab" class="py-2.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-zinc-200 transition flex items-center justify-center gap-1.5">
                         <span>🛍️ Магазин</span>
@@ -295,7 +295,7 @@
                     </button>
                 </div>
 
-                <!-- СЕКЦИЯ А: КОШЕЛЁК И ПЕРЕВОДЫ -->
+                <!-- СЕКЦИЯ А: КОШЕЛЁК, ПЕРЕВОДЫ И ПОДАРОЧНЫЕ ЧЕКИ -->
                 <div id="walletSection" class="space-y-4">
                     <!-- Селектор скинов карты -->
                     <div class="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between">
@@ -308,12 +308,60 @@
                         </div>
                     </div>
 
+                    <!-- Подарочные LIDO-чеки -->
+                    <div class="bg-zinc-950/90 border border-emerald-500/25 rounded-3xl p-4 space-y-3.5">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-sm font-bold text-emerald-300 flex items-center gap-2">
+                                <span>🎫 Подарочные LIDO-чеки</span>
+                            </h2>
+                            <span class="text-[10px] font-semibold text-zinc-500">Передача по коду</span>
+                        </div>
+
+                        <!-- Создание чека -->
+                        <form id="createCheckForm" class="space-y-2">
+                            <div class="flex gap-2">
+                                <input
+                                    type="number"
+                                    id="checkCreateAmountInput"
+                                    placeholder="Сумма чека (LIDO)"
+                                    step="0.01"
+                                    min="0.01"
+                                    required
+                                    class="flex-1 bg-zinc-900 border border-zinc-800 focus:border-emerald-500 focus:outline-none rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-white placeholder-zinc-500 transition"
+                                >
+                                <button type="submit" id="createCheckBtn" class="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold transition active:scale-95 shrink-0">
+                                    Создать чек
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Активация чека -->
+                        <form id="claimCheckForm" class="flex gap-2 pt-2 border-t border-zinc-800/80">
+                            <input
+                                type="text"
+                                id="checkClaimCodeInput"
+                                placeholder="Код чека (напр. LIDO-CHK-XXXX)"
+                                maxlength="24"
+                                required
+                                class="flex-1 bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-2xl px-3.5 py-2.5 text-xs font-mono font-bold uppercase text-white placeholder-zinc-500 placeholder:font-sans placeholder:normal-case placeholder:font-normal transition"
+                            >
+                            <button type="submit" id="claimCheckBtn" class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold transition active:scale-95 shrink-0">
+                                Забрать
+                            </button>
+                        </form>
+
+                        <p id="checkStatusMsg" class="hidden text-xs font-semibold text-center"></p>
+
+                        <!-- Список активных чеков пользователя -->
+                        <div id="myActiveChecksList" class="space-y-2"></div>
+                    </div>
+
                     <!-- Форма перевода -->
                     <div class="bg-zinc-950/90 border border-zinc-800 rounded-3xl p-4 space-y-3.5">
                         <div class="flex items-center justify-between">
                             <h2 class="text-sm font-bold text-white flex items-center gap-2">
                                 <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
-                                Перевод пользователю
+                                Перевод по никнейму
                             </h2>
                             <span class="text-[10px] font-semibold text-zinc-500">Комиссия 0%</span>
                         </div>
@@ -359,14 +407,14 @@
                     <!-- Блок активации промокода -->
                     <div class="bg-zinc-950 border border-amber-500/25 rounded-3xl p-4 space-y-2.5">
                         <div class="flex items-center justify-between">
-                            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🎟️ Активировать промокод</h2>
+                            <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🎟️ Активировать промокод или чек</h2>
                             <span class="text-[10px] text-zinc-500">Бонус LIDO</span>
                         </div>
                         <form id="redeemPromoForm" class="flex gap-2">
                             <input
                                 type="text"
                                 id="promoCodeInput"
-                                placeholder="Введите промокод (напр. LIDO2026)"
+                                placeholder="Введите промокод или LIDO-CHK-..."
                                 maxlength="24"
                                 required
                                 class="flex-1 bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:outline-none rounded-2xl px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider text-white placeholder-zinc-500 placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
@@ -615,7 +663,7 @@
     </div>
 
     <!-- =========================================================
-         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), МАГАЗИНА, ВЫДАЧИ И GITHUB API
+         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), ЧЕКОВ, МАГАЗИНА И GITHUB API
          ========================================================= -->
     <script>
         (function () {
@@ -699,6 +747,7 @@
                 if (!Array.isArray(db.products)) db.products = [];
                 if (!Array.isArray(db.promocodes)) db.promocodes = [];
                 if (!Array.isArray(db.orders)) db.orders = [];
+                if (!Array.isArray(db.checks)) db.checks = [];
                 return db;
             }
 
@@ -810,6 +859,16 @@
                     hash |= 0;
                 }
                 return `4400 •••• ${String(Math.abs(hash)).padStart(4, "0").slice(0, 4)}`;
+            }
+
+            function generateCheckCode() {
+                const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                let part = "";
+                const rnd = crypto.getRandomValues(new Uint8Array(6));
+                for (let i = 0; i < 6; i++) {
+                    part += chars[rnd[i] % chars.length];
+                }
+                return `LIDO-CHK-${part}`;
             }
 
             function escapeHtml(str) {
@@ -976,6 +1035,40 @@
                     btn.classList.toggle("opacity-70", !isSelected);
                 });
 
+                // Активные LIDO-чеки пользователя
+                const myActiveChecks = (db.checks || []).filter(
+                    c => c.creator === freshUser.nickname && !c.claimedBy
+                );
+                const myChecksEl = document.getElementById("myActiveChecksList");
+                if (myActiveChecks.length === 0) {
+                    myChecksEl.innerHTML = "";
+                } else {
+                    myChecksEl.innerHTML = myActiveChecks.map(chk => `
+                        <div class="p-3 rounded-2xl bg-zinc-900/90 border border-emerald-500/25 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-xs font-mono font-extrabold text-emerald-300 truncate">${escapeHtml(chk.code)}</p>
+                                <p class="text-[11px] font-bold text-white mt-0.5">${Number(chk.amount).toFixed(2)} LIDO <span class="text-[10px] font-normal text-zinc-400">• ждёт активации</span></p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button
+                                    type="button"
+                                    onclick="window.__lidoCopyCheck('${escapeHtml(chk.code)}', ${Number(chk.amount).toFixed(2)})"
+                                    class="px-2.5 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/30 text-[10px] font-bold text-indigo-200 transition active:scale-95"
+                                >
+                                    Копировать
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="window.__lidoCancelCheck('${chk.id}')"
+                                    class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[10px] font-bold text-rose-300 transition active:scale-95"
+                                >
+                                    Отменить
+                                </button>
+                            </div>
+                        </div>
+                    `).join("");
+                }
+
                 // Рендер транзакций
                 const userTxs = (db.transactions || []).filter(
                     tx => tx.from === freshUser.nickname || tx.to === freshUser.nickname
@@ -1075,7 +1168,164 @@
                 }
             }
 
-            // Активация промокода пользователем
+            // --- ЛОГИКА LIDO-ЧЕКОВ ---
+            function showCheckStatus(text, ok) {
+                const statusEl = document.getElementById("checkStatusMsg");
+                statusEl.textContent = text;
+                statusEl.className = `text-xs font-semibold text-center ${ok ? "text-emerald-400" : "text-rose-400"}`;
+                statusEl.classList.remove("hidden");
+            }
+
+            // Создание чека
+            document.getElementById("createCheckForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                if (!currentUser) return;
+
+                const btn = document.getElementById("createCheckBtn");
+                const amount = parseFloat(document.getElementById("checkCreateAmountInput").value);
+                if (isNaN(amount) || amount <= 0) return showCheckStatus("Введите сумму больше нуля", false);
+
+                btn.disabled = true;
+                try {
+                    const db = await loadVaultDatabase();
+                    const creator = db.users[currentUser.nickname];
+                    if (!creator) return;
+                    if (creator.frozen) return showCheckStatus("Счёт заморожен. Создание чеков недоступно.", false);
+                    if (creator.balance < amount) return showCheckStatus("Недостаточно средств на балансе", false);
+
+                    const fixedAmount = Number(amount.toFixed(2));
+                    const code = generateCheckCode();
+                    const nowStr = new Date().toLocaleString("ru-RU");
+
+                    creator.balance = Number((creator.balance - fixedAmount).toFixed(2));
+                    db.checks.unshift({
+                        id: "chk_" + Date.now(),
+                        code,
+                        creator: creator.nickname,
+                        amount: fixedAmount,
+                        claimedBy: null,
+                        createdAt: nowStr
+                    });
+
+                    db.transactions.unshift({
+                        id: "tx_" + Date.now(),
+                        from: creator.nickname,
+                        to: "LIDO CHECK",
+                        label: `🎫 Создан чек ${code}`,
+                        amount: fixedAmount,
+                        date: nowStr
+                    });
+
+                    await saveVaultDatabase(db);
+                    document.getElementById("checkCreateAmountInput").value = "";
+                    showCheckStatus(`Чек ${code} на ${fixedAmount.toFixed(2)} LIDO создан!`, true);
+                    renderUserCabinet(db);
+                } catch (err) {
+                    showCheckStatus(err.message || "Ошибка создания чека", false);
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            // Общая функция активации LIDO-чека
+            async function claimCheckByCode(rawCode, notifyFn) {
+                const db = await loadVaultDatabase();
+                const receiver = db.users[currentUser.nickname];
+                if (!receiver) return;
+                if (receiver.frozen) {
+                    notifyFn("Счёт заморожен. Активация недоступна.", false);
+                    return;
+                }
+
+                const check = db.checks.find(c => c.code === rawCode);
+                if (!check) {
+                    notifyFn("Чек с таким кодом не найден.", false);
+                    return;
+                }
+                if (check.claimedBy) {
+                    notifyFn(`Этот чек уже был активирован пользователем @${check.claimedBy}.`, false);
+                    return;
+                }
+
+                const sum = Number(check.amount);
+                receiver.balance = Number((receiver.balance + sum).toFixed(2));
+                check.claimedBy = receiver.nickname;
+                check.claimedAt = new Date().toLocaleString("ru-RU");
+
+                db.transactions.unshift({
+                    id: "tx_" + Date.now(),
+                    from: check.creator,
+                    to: receiver.nickname,
+                    label: `🎫 Чек ${check.code} от @${check.creator}`,
+                    amount: sum,
+                    date: check.claimedAt
+                });
+
+                await saveVaultDatabase(db);
+                notifyFn(`Чек активирован! Получено +${sum.toFixed(2)} LIDO от @${check.creator}`, true);
+                renderUserCabinet(db);
+            }
+
+            document.getElementById("claimCheckForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                if (!currentUser) return;
+                const btn = document.getElementById("claimCheckBtn");
+                const rawCode = document.getElementById("checkClaimCodeInput").value.trim().toUpperCase();
+                if (!rawCode) return;
+
+                btn.disabled = true;
+                try {
+                    await claimCheckByCode(rawCode, (msg, ok) => {
+                        if (ok) document.getElementById("checkClaimCodeInput").value = "";
+                        showCheckStatus(msg, ok);
+                    });
+                } catch (err) {
+                    showCheckStatus(err.message || "Ошибка активации чека", false);
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            window.__lidoCopyCheck = async (code, amount) => {
+                const shareText = `🎁 Подарочный чек LIDO Bank на ${amount} LIDO!\nКод для активации: ${code}`;
+                try {
+                    await navigator.clipboard.writeText(shareText);
+                    showCheckStatus(`Скопировано в буфер: ${code}`, true);
+                } catch {
+                    showCheckStatus(`Код чека: ${code}`, true);
+                }
+            };
+
+            window.__lidoCancelCheck = async (checkId) => {
+                if (!currentUser) return;
+                try {
+                    const db = await loadVaultDatabase();
+                    const idx = db.checks.findIndex(c => c.id === checkId && c.creator === currentUser.nickname && !c.claimedBy);
+                    if (idx === -1) return showCheckStatus("Чек уже активирован или не найден", false);
+
+                    const chk = db.checks[idx];
+                    const sum = Number(chk.amount);
+                    db.users[currentUser.nickname].balance = Number((db.users[currentUser.nickname].balance + sum).toFixed(2));
+                    db.checks.splice(idx, 1);
+
+                    db.transactions.unshift({
+                        id: "tx_" + Date.now(),
+                        from: "LIDO CHECK",
+                        to: currentUser.nickname,
+                        label: `↩️ Возврат чека ${chk.code}`,
+                        amount: sum,
+                        date: new Date().toLocaleString("ru-RU")
+                    });
+
+                    await saveVaultDatabase(db);
+                    showCheckStatus(`Чек ${chk.code} отменён, ${sum.toFixed(2)} LIDO возвращены`, true);
+                    renderUserCabinet(db);
+                } catch (err) {
+                    showCheckStatus(err.message || "Ошибка отмены чека", false);
+                }
+            };
+
+            // Активация промокода (или LIDO-чека, если введён сюда)
             document.getElementById("redeemPromoForm").addEventListener("submit", async (e) => {
                 e.preventDefault();
                 if (!currentUser) return;
@@ -1094,6 +1344,14 @@
 
                 btn.disabled = true;
                 try {
+                    if (rawCode.startsWith("LIDO-CHK-")) {
+                        await claimCheckByCode(rawCode, (msg, ok) => {
+                            if (ok) document.getElementById("promoCodeInput").value = "";
+                            showPromoStatus(msg, ok);
+                        });
+                        return;
+                    }
+
                     const db = await loadVaultDatabase();
                     const user = db.users[currentUser.nickname];
                     if (!user) return;
@@ -1132,7 +1390,7 @@
                     showPromoStatus(`Промокод ${rawCode} активирован! Начислено +${bonus.toFixed(2)} LIDO`, true);
                     renderUserCabinet(db);
                 } catch (err) {
-                    showPromoStatus(err.message || "Ошибка при проверке промокода", false);
+                    showPromoStatus(err.message || "Ошибка при проверке кода", false);
                 } finally {
                     btn.disabled = false;
                 }
@@ -1185,7 +1443,6 @@
                         date: nowStr
                     });
 
-                    // Добавляем или суммируем в очередь выдачи для администратора
                     const existingOrder = db.orders.find(
                         o => o.productId === product.id && o.nickname === buyer.nickname
                     );
@@ -1456,13 +1713,12 @@
                 }
             });
 
-            // Отметка о выдаче товара (убирает покупателя из очереди выдачи)
+            // Отметка о выдаче товара
             window.__lidoAdminCompleteOrder = async (orderId) => {
                 const db = await loadVaultDatabase();
                 const order = db.orders.find(o => o.id === orderId);
                 if (!order) return;
 
-                // Помечаем покупки у пользователя как выданные
                 const user = db.users[order.nickname];
                 if (user && Array.isArray(user.purchases)) {
                     user.purchases.forEach(pur => {
@@ -1526,7 +1782,7 @@
                         `).join("");
                     }
 
-                    // Список товаров в админке + кто купил и сколько штук (под описанием)
+                    // Список товаров в админке + кто купил и сколько штук
                     if (products.length === 0) {
                         prodsContainer.innerHTML = `<p class="text-[11px] text-zinc-500 text-center py-2">Товаров пока нет</p>`;
                     } else {
