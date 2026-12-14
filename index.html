@@ -184,7 +184,12 @@
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-zinc-400 mb-1.5 ml-1">Пароль (PBKDF2 • 150 000 итераций)</label>
+                        <div class="flex items-center justify-between mb-1.5 mx-1">
+                            <label class="block text-[11px] font-medium text-zinc-400">Пароль (PBKDF2 • 150 000 итераций)</label>
+                            <button type="button" id="forgotPassHintBtn" class="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 transition">
+                                Забыли пароль?
+                            </button>
+                        </div>
                         <input
                             type="password"
                             id="authPasswordInput"
@@ -193,6 +198,10 @@
                             required
                             class="w-full bg-zinc-950 border border-zinc-800 focus:border-indigo-500 focus:outline-none rounded-2xl px-4 py-3.5 text-sm font-medium text-white placeholder-zinc-600 transition"
                         >
+                    </div>
+
+                    <div id="forgotPassBox" class="hidden p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 text-[11px] text-indigo-200 leading-relaxed">
+                        🔐 В целях безопасности пароли шифруются необратимо. Обратитесь к <b>администратору банка</b> — он установит вам временный пароль в панели <b>PRO SHIELD</b>, после чего вы сможете сменить его в личном кабинете.
                     </div>
 
                     <p id="authErrorMsg" class="hidden text-xs font-medium text-rose-400 text-center pt-1"></p>
@@ -205,7 +214,7 @@
 
             <!-- Футер с дисклеймером -->
             <div class="text-center space-y-1">
-                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.6</p>
+                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.7</p>
                 <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
             </div>
         </div>
@@ -295,7 +304,7 @@
                     </button>
                 </div>
 
-                <!-- СЕКЦИЯ А: КОШЕЛЁК, ПЕРЕВОДЫ И ПОДАРОЧНЫЕ ЧЕКИ -->
+                <!-- СЕКЦИЯ А: КОШЕЛЁК, ПЕРЕВОДЫ, ЧЕКИ И БЕЗОПАСНОСТЬ -->
                 <div id="walletSection" class="space-y-4">
                     <!-- Селектор скинов карты -->
                     <div class="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3 flex items-center justify-between">
@@ -400,6 +409,29 @@
                         </div>
                         <div id="userTxList" class="space-y-2"></div>
                     </div>
+
+                    <!-- Безопасность: Смена пароля -->
+                    <div class="bg-zinc-950/90 border border-zinc-800 rounded-3xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-zinc-300">🔐 Смена пароля</h3>
+                            <span class="text-[10px] text-zinc-500">PBKDF2 SHA-256</span>
+                        </div>
+                        <form id="userChangePasswordForm" class="flex gap-2">
+                            <input
+                                type="password"
+                                id="userNewPasswordInput"
+                                placeholder="Новый пароль (мин. 4 симв.)"
+                                minlength="4"
+                                maxlength="32"
+                                required
+                                class="flex-1 bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:outline-none rounded-2xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 transition"
+                            >
+                            <button type="submit" id="userChangePasswordBtn" class="px-4 py-2.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-white transition active:scale-95 shrink-0">
+                                Обновить
+                            </button>
+                        </form>
+                        <p id="userPassStatusMsg" class="hidden text-xs font-semibold text-center"></p>
+                    </div>
                 </div>
 
                 <!-- СЕКЦИЯ Б: МАГАЗИН LIDO MARKET И ПРОМОКОДЫ -->
@@ -459,7 +491,7 @@
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
                     <div>
                         <h2 class="text-sm font-extrabold text-amber-300 tracking-wide uppercase">PRO SHIELD • АДМИН-ЦЕНТР</h2>
-                        <p class="text-[10px] text-zinc-400">Клиенты, промокоды и выдача товаров</p>
+                        <p class="text-[10px] text-zinc-400">Клиенты, пароли, промокоды и выдача</p>
                     </div>
                 </div>
                 <button type="button" id="adminExitBtn" class="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-200 border border-zinc-700">
@@ -591,7 +623,7 @@
 
                 <!-- Блок управления клиентами -->
                 <div class="space-y-2.5">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Клиенты хранилища</h3>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Клиенты хранилища и сброс пароля</h3>
                     <div id="adminUsersList" class="space-y-2.5"></div>
                 </div>
             </div>
@@ -663,7 +695,7 @@
     </div>
 
     <!-- =========================================================
-         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), ЧЕКОВ, МАГАЗИНА И GITHUB API
+         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), ЧЕКОВ, ПАРОЛЕЙ И GITHUB API
          ========================================================= -->
     <script>
         (function () {
@@ -885,9 +917,14 @@
             const authSubmitText = document.getElementById("authSubmitText");
             const authErrorMsg = document.getElementById("authErrorMsg");
 
+            document.getElementById("forgotPassHintBtn").addEventListener("click", () => {
+                document.getElementById("forgotPassBox").classList.toggle("hidden");
+            });
+
             function setAuthMode(mode) {
                 authMode = mode;
                 authErrorMsg.classList.add("hidden");
+                document.getElementById("forgotPassBox").classList.add("hidden");
                 if (mode === "login") {
                     tabLoginBtn.className = "py-2.5 rounded-xl text-xs font-bold bg-zinc-800 text-white shadow transition";
                     tabRegisterBtn.className = "py-2.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-zinc-200 transition";
@@ -953,7 +990,7 @@
                             return showAuthError("Пользователь не найден. Переключитесь на «Регистрацию».");
                         }
                         if (existing.passwordHash !== passHash) {
-                            return showAuthError("Неверный пароль");
+                            return showAuthError("Неверный пароль. Нажмите «Забыли пароль?», если не помните его.");
                         }
                         enterUserCabinet(existing, db);
                     }
@@ -1168,6 +1205,42 @@
                 }
             }
 
+            // --- САМОСТОЯТЕЛЬНАЯ СМЕНА ПАРОЛЯ ПОЛЬЗОВАТЕЛЕМ ---
+            document.getElementById("userChangePasswordForm").addEventListener("submit", async (e) => {
+                e.preventDefault();
+                if (!currentUser) return;
+
+                const statusEl = document.getElementById("userPassStatusMsg");
+                const btn = document.getElementById("userChangePasswordBtn");
+                const newPass = document.getElementById("userNewPasswordInput").value;
+
+                const showPassStatus = (text, ok) => {
+                    statusEl.textContent = text;
+                    statusEl.className = `text-xs font-semibold text-center ${ok ? "text-emerald-400" : "text-rose-400"}`;
+                    statusEl.classList.remove("hidden");
+                };
+
+                if (newPass.length < 4) {
+                    return showPassStatus("Новый пароль должен содержать минимум 4 символа", false);
+                }
+
+                btn.disabled = true;
+                try {
+                    const db = await loadVaultDatabase();
+                    const user = db.users[currentUser.nickname];
+                    if (!user) return;
+
+                    user.passwordHash = await LidoSecurity.hashPassword(newPass, user.nickname);
+                    await saveVaultDatabase(db);
+                    document.getElementById("userNewPasswordInput").value = "";
+                    showPassStatus("Пароль успешно обновлён!", true);
+                } catch (err) {
+                    showPassStatus(err.message || "Ошибка смены пароля", false);
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
             // --- ЛОГИКА LIDO-ЧЕКОВ ---
             function showCheckStatus(text, ok) {
                 const statusEl = document.getElementById("checkStatusMsg");
@@ -1176,7 +1249,6 @@
                 statusEl.classList.remove("hidden");
             }
 
-            // Создание чека
             document.getElementById("createCheckForm").addEventListener("submit", async (e) => {
                 e.preventDefault();
                 if (!currentUser) return;
@@ -1227,7 +1299,6 @@
                 }
             });
 
-            // Общая функция активации LIDO-чека
             async function claimCheckByCode(rawCode, notifyFn) {
                 const db = await loadVaultDatabase();
                 const receiver = db.users[currentUser.nickname];
@@ -1333,7 +1404,7 @@
                 }
             };
 
-            // Активация промокода (или LIDO-чека, если введён сюда)
+            // Активация промокода (или LIDO-чека)
             document.getElementById("redeemPromoForm").addEventListener("submit", async (e) => {
                 e.preventDefault();
                 if (!currentUser) return;
@@ -1790,7 +1861,7 @@
                         `).join("");
                     }
 
-                    // Список товаров в админке + кто купил и сколько штук
+                    // Список товаров в админке
                     if (products.length === 0) {
                         prodsContainer.innerHTML = `<p class="text-[11px] text-zinc-500 text-center py-2">Товаров пока нет</p>`;
                     } else {
@@ -1877,6 +1948,21 @@
                                         − Списать
                                     </button>
                                 </div>
+
+                                <!-- Сброс пароля клиента администратором -->
+                                <div class="flex items-center gap-1.5 pt-2 border-t border-zinc-800/80">
+                                    <input
+                                        type="text"
+                                        id="admin_pwd_${safeKey}"
+                                        placeholder="Новый временный пароль"
+                                        minlength="4"
+                                        maxlength="32"
+                                        class="flex-1 bg-zinc-900 border border-zinc-800 focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-600"
+                                    >
+                                    <button type="button" onclick="window.__lidoAdminResetPassword('${safeKey}')" class="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-[11px] font-bold text-indigo-300 transition active:scale-95 shrink-0">
+                                        🔑 Сбросить пароль
+                                    </button>
+                                </div>
                             </div>
                         `;
                     }).join("");
@@ -1884,6 +1970,27 @@
                     usersContainer.innerHTML = `<p class="text-xs text-rose-400 text-center py-6">${err.message}</p>`;
                 }
             }
+
+            // Сброс пароля пользователя администратором
+            window.__lidoAdminResetPassword = async (encodedNick) => {
+                const nickname = decodeURIComponent(encodedNick);
+                const inputEl = document.getElementById(`admin_pwd_${encodedNick}`);
+                const newPass = inputEl ? inputEl.value.trim() : "";
+
+                if (newPass.length < 4) {
+                    alert("Введите новый пароль длиной минимум 4 символа");
+                    return;
+                }
+
+                const db = await loadVaultDatabase();
+                const user = db.users[nickname];
+                if (!user) return;
+
+                user.passwordHash = await LidoSecurity.hashPassword(newPass, nickname);
+                await saveVaultDatabase(db);
+                if (inputEl) inputEl.value = "";
+                alert(`Новый пароль для @${nickname} установлен: ${newPass}\nПередайте его пользователю, чтобы он смог войти и при желании сменить.`);
+            };
 
             window.__lidoAdminAdjust = async (encodedNick, direction) => {
                 const nickname = decodeURIComponent(encodedNick);
