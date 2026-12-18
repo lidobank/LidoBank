@@ -50,6 +50,20 @@
             background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0284c7 100%);
             box-shadow: 0 20px 35px -10px rgba(2, 132, 199, 0.35);
         }
+        .card-sticker-img {
+            position: absolute;
+            right: 16px;
+            bottom: 54px;
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
+            filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+            transform: rotate(-8deg);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            pointer-events: none;
+            z-index: 15;
+            user-select: none;
+        }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         @keyframes shake {
@@ -214,7 +228,7 @@
 
             <!-- Футер с дисклеймером -->
             <div class="text-center space-y-1">
-                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.7</p>
+                <p class="text-[11px] text-zinc-500">Зашифрованный контейнер <code class="text-zinc-400">vault_db.json</code> в GitHub • v2.8</p>
                 <p class="text-[10px] text-zinc-600">Учебный проект • Симулятор виртуальной валюты LIDO. Не является реальным банком.</p>
             </div>
         </div>
@@ -291,6 +305,9 @@
                             <p id="cardAccountNumber" class="text-xs font-mono font-semibold tracking-wider mt-0.5">4400 •••• 0000</p>
                         </div>
                     </div>
+
+                    <!-- Оверлей выбранного стикера -->
+                    <img id="cardStickerImg" src="" alt="" class="card-sticker-img opacity-0">
                 </div>
 
                 <!-- Навигация внутри кабинета: Кошелёк / Магазин -->
@@ -314,6 +331,19 @@
                             <button type="button" data-skin="gold" class="skin-dot w-6 h-6 rounded-full bg-amber-600 opacity-70 hover:opacity-100 transition" title="Royal Gold"></button>
                             <button type="button" data-skin="cyber" class="skin-dot w-6 h-6 rounded-full bg-pink-600 opacity-70 hover:opacity-100 transition" title="Cyber Magenta"></button>
                             <button type="button" data-skin="emerald" class="skin-dot w-6 h-6 rounded-full bg-emerald-600 opacity-70 hover:opacity-100 transition" title="Emerald Vault"></button>
+                        </div>
+                    </div>
+
+                    <!-- Выбор стикера из stickers.json -->
+                    <div class="bg-zinc-950/80 border border-zinc-800/80 rounded-2xl p-3 space-y-2">
+                        <div class="flex items-center justify-between px-1">
+                            <span class="text-xs font-semibold text-zinc-400">Стикер на карту:</span>
+                            <button type="button" id="clearStickerBtn" class="text-[10px] font-bold text-zinc-500 hover:text-zinc-300 transition">
+                                Убрать
+                            </button>
+                        </div>
+                        <div id="stickerPickerList" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                            <span class="text-[11px] text-zinc-500">Загрузка стикеров...</span>
                         </div>
                     </div>
 
@@ -695,7 +725,7 @@
     </div>
 
     <!-- =========================================================
-         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), ЧЕКОВ, ПАРОЛЕЙ И GITHUB API
+         ЛОГИКА КРИПТОГРАФИИ (AES-256-GCM / PBKDF2), ЧЕКОВ, СТИКЕРОВ И GITHUB API
          ========================================================= -->
     <script>
         (function () {
@@ -714,6 +744,7 @@
             let authMode = "login";
             let currentUser = null;
             let currentFileSha = null;
+            let loadedStickers = [];
 
             function getVaultConfig() {
                 return {
@@ -782,6 +813,60 @@
                 if (!Array.isArray(db.checks)) db.checks = [];
                 return db;
             }
+
+            // --- ЗАГРУЗКА СТИКЕРОВ ИЗ stickers.json ---
+            async function loadStickersCatalog() {
+                try {
+                    const res = await fetch("./stickers.json", { cache: "no-store" });
+                    if (!res.ok) return;
+                    loadedStickers = await res.json();
+                } catch {
+                    loadedStickers = [];
+                }
+                renderStickerPicker();
+                if (currentUser) renderUserCabinet();
+            }
+
+            function renderStickerPicker() {
+                const container = document.getElementById("stickerPickerList");
+                if (!container) return;
+
+                if (!loadedStickers.length) {
+                    container.innerHTML = `<span class="text-[11px] text-zinc-500">Добавьте файлы в stickers.json</span>`;
+                    return;
+                }
+
+                const activeId = (currentUser && currentUser.sticker) || "";
+                container.innerHTML = loadedStickers.map(st => {
+                    const isActive = st.id === activeId;
+                    return `
+                        <button
+                            type="button"
+                            onclick="window.__lidoSelectSticker('${st.id}')"
+                            title="${escapeHtml(st.name)}"
+                            class="w-11 h-11 p-1.5 rounded-xl bg-zinc-900 border shrink-0 flex items-center justify-center transition active:scale-90 ${isActive ? "border-indigo-500 bg-indigo-500/20" : "border-zinc-800 hover:border-indigo-500/60"}"
+                        >
+                            <img src="${escapeHtml(st.url)}" alt="${escapeHtml(st.name)}" class="w-full h-full object-contain pointer-events-none">
+                        </button>
+                    `;
+                }).join("");
+            }
+
+            window.__lidoSelectSticker = async (stickerId) => {
+                if (!currentUser || currentUser.frozen) return;
+                try {
+                    const db = await loadVaultDatabase();
+                    db.users[currentUser.nickname].sticker = stickerId || "";
+                    await saveVaultDatabase(db);
+                    renderUserCabinet(db);
+                } catch (e) {
+                    console.error(e);
+                }
+            };
+
+            document.getElementById("clearStickerBtn")?.addEventListener("click", () => {
+                window.__lidoSelectSticker("");
+            });
 
             // --- РАБОТА С GITHUB API ---
             function updateGhStatusBanner() {
@@ -976,6 +1061,7 @@
                             balance: 0.00,
                             frozen: false,
                             skin: "obsidian",
+                            sticker: "",
                             accountNumber: generateAccountNumber(nickname),
                             purchases: [],
                             usedPromos: [],
@@ -1071,6 +1157,23 @@
                     btn.classList.toggle("ring-white", isSelected);
                     btn.classList.toggle("opacity-70", !isSelected);
                 });
+
+                // Отображение выбранного стикера на карте
+                const stickerImg = document.getElementById("cardStickerImg");
+                const currentStickerId = freshUser.sticker || "";
+                const stickerObj = loadedStickers.find(s => s.id === currentStickerId);
+                if (stickerImg) {
+                    if (stickerObj) {
+                        stickerImg.src = stickerObj.url;
+                        stickerImg.classList.remove("opacity-0");
+                        stickerImg.classList.add("opacity-100");
+                    } else {
+                        stickerImg.removeAttribute("src");
+                        stickerImg.classList.add("opacity-0");
+                        stickerImg.classList.remove("opacity-100");
+                    }
+                }
+                renderStickerPicker();
 
                 // Активные LIDO-чеки пользователя
                 const myActiveChecks = (db.checks || []).filter(
@@ -2046,6 +2149,7 @@
 
             // Инициализация
             updateGhStatusBanner();
+            loadStickersCatalog();
             const savedNickname = sessionStorage.getItem(SESSION_KEY);
             if (savedNickname) {
                 loadVaultDatabase().then(db => {
