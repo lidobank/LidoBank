@@ -1,1 +1,9 @@
+[
+  { "id": "cat", "name": "Манэки-нэко", "url": "./stickers/337.png" },
+  { "id": "firework", "name": "Фейерверк", "url": "./stickers/338.png" },
+  { "id": "lantern", "name": "Фонарик", "url": "./stickers/339.png" },
+  { "id": "sakura", "name": "Сакура", "url": "./stickers/340.png" },
+  { "id": "diamond", "name": "Голубой алмаз", "url": "./stickers/341.png" },
+  { "id": "dragon", "name": "Дракон", "url": "./stickers/342.png" }
+]
 
