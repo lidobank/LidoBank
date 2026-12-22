@@ -1928,8 +1928,9 @@
                 await renderAdminPanel();
             };
 
+            // ИСПРАВЛЕНО: кодирование одинарной кавычки ' в %27 для безопасной работы в HTML onclick
             function escapeId(str) {
-                return encodeURIComponent(str);
+                return encodeURIComponent(str).replace(/'/g, "%27");
             }
 
             async function renderAdminPanel() {
